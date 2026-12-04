@@ -48,10 +48,10 @@ export default function ProfileView({ readmeHtml }: ProfileViewProps) {
             </div>
 
             {/* Foreground Content */}
-            <div className="relative z-10 mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-10 lg:px-8 xl:px-10">
-                <div className="grid grid-cols-1 items-start gap-8 xl:gap-10 lg:grid-cols-12">
+            <div className="relative z-10 mx-auto max-w-[1560px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                <div className="grid grid-cols-1 items-start gap-6 lg:gap-8 xl:gap-10 lg:grid-cols-12">
                     {/* Left Column: Interactive 3D Tilt Profile Card */}
-                    <div className="flex flex-col items-center justify-center lg:col-span-5 xl:col-span-4 lg:sticky lg:top-16">
+                    <div className="flex flex-col items-center justify-center lg:col-span-4 lg:sticky lg:top-8">
                         <ProfileCard
                             name="Helios"
                             title="DevOps Engineer"
@@ -70,7 +70,7 @@ export default function ProfileView({ readmeHtml }: ProfileViewProps) {
                     </div>
 
                     {/* Right Column: GitHub Profile README */}
-                    <div className="lg:col-span-7 xl:col-span-8">
+                    <div className="min-w-0 lg:col-span-8">
                         <ProfileReadme htmlContent={readmeHtml} />
                     </div>
                 </div>

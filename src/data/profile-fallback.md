@@ -4,9 +4,9 @@
 
 ###
 
-<table width="100%" style="border-collapse: collapse; border: none;">
-  <tr style="border: none;">
-    <td width="60%" valign="top" style="border: none; padding-right: 15px;">
+<table width="100%" style="border-collapse: collapse; border: none; width: 100%; background: transparent;">
+  <tr style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; border: none; width: 100%; background: transparent;">
+    <td width="58%" valign="middle" style="border: none; display: block; flex: 3 1 320px; width: auto; min-width: 0; padding: 0; background: transparent;">
       <p align="left">I am a <b>DevOps Engineer</b> focused on practical automation, resilient infrastructure, and continuous improvement.</p>
       <p align="left">I share my learning journey and welcome thoughtful discussions and feedback. If something here helps you, feel free to use it ;)</p>
       <blockquote><i>“The world opens itself before those with noble hearts.”</i></blockquote>
@@ -31,9 +31,9 @@
         </a>
       </div>
     </td>
-    <td width="40%" valign="top" align="center" style="border: none;">
-      <a href="https://open.spotify.com/user/316ocnf3mbps6yjztyhkz63rynie">
-        <img src="https://spotify-recently-played.jeffreyca.workers.dev/svg?user=316ocnf3mbps6yjztyhkz63rynie&amp;count=4&amp;width=450&amp;radius=20" alt="Spotify recently played" width="100%" />
+    <td width="42%" valign="middle" align="center" style="display: block; flex: 2 1 260px; width: auto; max-width: 450px; min-width: 0; margin: 0 auto; border: none; padding: 0; vertical-align: middle; text-align: center; background: transparent;">
+      <a href="https://open.spotify.com/user/316ocnf3mbps6yjztyhkz63rynie" style="display: block; width: 100%;">
+        <img src="https://spotify-recently-played.jeffreyca.workers.dev/svg?user=316ocnf3mbps6yjztyhkz63rynie&amp;count=5&amp;width=450&amp;radius=20" alt="Spotify recently played" width="100%" style="display: block; width: 100%; height: auto;" />
       </a>
     </td>
   </tr>

@@ -8,7 +8,8 @@ const GITHUB_README_URL = "https://raw.githubusercontent.com/helios-ryuu/helios-
 async function getProfileReadme(): Promise<string> {
     try {
         const res = await fetch(GITHUB_README_URL, {
-            next: { revalidate: 3600 },
+            headers: { Accept: "text/plain" },
+            next: { revalidate: 120, tags: ["profile-readme"] },
             signal: AbortSignal.timeout(5000),
         });
         if (res.ok) {
