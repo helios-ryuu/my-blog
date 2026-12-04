@@ -12,9 +12,9 @@ export default function ProfileReadme({ htmlContent }: ProfileReadmeProps) {
     const t = useTranslations("profile");
 
     return (
-        <div className="relative rounded-2xl border border-(--border-color)/70 bg-background/80 backdrop-blur-xl p-6 sm:p-8 shadow-xl">
+        <div className="relative rounded-2xl border border-(--border-color)/70 bg-background/80 backdrop-blur-xl p-5 sm:p-7 lg:p-8 shadow-xl">
             {/* Header action bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-(--border-color)/60">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-(--border-color)/60">
                 <div className="flex items-center gap-2.5">
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/15 text-accent border border-accent/25">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
@@ -40,18 +40,7 @@ export default function ProfileReadme({ htmlContent }: ProfileReadmeProps) {
 
             {/* Readme Content Container */}
             <div
-                className="profile-readme-prose prose prose-sm sm:prose-base dark:prose-invert max-w-none text-foreground/90 overflow-x-auto leading-relaxed
-                [&_table]:w-full [&_table]:border-collapse [&_table]:my-4 [&_table]:text-sm
-                [&_th]:text-left [&_th]:p-3 [&_th]:border-b [&_th]:border-(--border-color) [&_th]:font-semibold [&_th]:text-foreground
-                [&_td]:p-3 [&_td]:border-b [&_td]:border-(--border-color)/40
-                [&_h1]:text-2xl sm:[&_h1]:text-3xl [&_h1]:font-bold [&_h1]:text-foreground [&_h1]:mb-2 [&_h1]:mt-0
-                [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-foreground [&_h2]:mt-6 [&_h2]:mb-3
-                [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-accent [&_h3]:mt-4 [&_h3]:mb-2
-                [&_blockquote]:border-l-4 [&_blockquote]:border-accent/50 [&_blockquote]:pl-4 [&_blockquote]:py-1 [&_blockquote]:italic [&_blockquote]:text-foreground/75 [&_blockquote]:my-3
-                [&_img]:inline-block [&_img]:max-w-full [&_img]:h-auto [&_img]:align-middle
-                [&_a]:text-accent [&_a]:underline-offset-4 hover:[&_a]:underline
-                [&_picture]:block [&_picture]:w-full [&_picture]:my-4
-                "
+                className="profile-readme-prose prose prose-sm sm:prose-base dark:prose-invert max-w-none text-foreground/90 leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: htmlContent }}
             />
         </div>

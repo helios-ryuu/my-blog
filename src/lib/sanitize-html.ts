@@ -130,11 +130,101 @@ function sanitizeSrcset(srcset: string): string {
     return safeParts.join(", ");
 }
 
+const UNSAFE_STYLE_TOKEN_PATTERN =
+    /url\s*\(|expression\s*\(|javascript:|vbscript:|data:|@import|behavior|-moz-binding|\/\*|\*\/|\\|!important/i;
+
+const COLOR_VALUE_PATTERN =
+    /^(transparent|none|inherit|currentcolor|#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(0|1|0?\.\d+)\s*\))$/i;
+
+const LENGTH_TOKEN = "(?:0|(?:\\d+(?:\\.\\d+)?(?:px|%|rem|em)))";
+const SINGLE_SIZE_PATTERN = new RegExp(`^(?:auto|none|inherit|initial|${LENGTH_TOKEN})$`, "i");
+const QUAD_SPACING_PATTERN = new RegExp(`^(?:auto|inherit|initial|${LENGTH_TOKEN})(?:\\s+(?:auto|${LENGTH_TOKEN})){0,3}$`, "i");
+const GAP_PATTERN = new RegExp(`^${LENGTH_TOKEN}(?:\\s+${LENGTH_TOKEN})?$`, "i");
+const FLEX_SHORTHAND_PATTERN = new RegExp(
+    `^(?:none|auto|initial|\\d+(?:\\.\\d+)?(?:\\s+\\d+(?:\\.\\d+)?(?:\\s+(?:auto|${LENGTH_TOKEN}))?)?)$`,
+    "i",
+);
+const BORDER_VALUE_PATTERN = new RegExp(
+    `^(?:none|0|${LENGTH_TOKEN}\\s+(?:solid|dashed|dotted)(?:\\s+(?:#[0-9a-f]{3,8}|transparent|currentcolor|rgba?\\([^)]+\\)))?)$`,
+    "i",
+);
+
+const SAFE_LAYOUT_STYLE_VALIDATORS: Record<string, RegExp> = {
+    display: /^(block|inline|inline-block|flex|inline-flex|grid|table|table-row|table-cell)$/i,
+    flex: FLEX_SHORTHAND_PATTERN,
+    "flex-wrap": /^(nowrap|wrap|wrap-reverse)$/i,
+    "flex-direction": /^(row|row-reverse|column|column-reverse)$/i,
+    "align-items": /^(stretch|center|flex-start|flex-end|baseline|start|end)$/i,
+    "align-self": /^(auto|stretch|center|flex-start|flex-end|baseline|start|end)$/i,
+    "justify-content": /^(flex-start|flex-end|center|space-between|space-around|space-evenly|start|end)$/i,
+    "justify-items": /^(stretch|center|start|end)$/i,
+    "vertical-align": /^(baseline|top|middle|bottom|text-top|text-bottom)$/i,
+    "text-align": /^(left|center|right|justify|start|end)$/i,
+    "border-collapse": /^(collapse|separate)$/i,
+    background: COLOR_VALUE_PATTERN,
+    "background-color": COLOR_VALUE_PATTERN,
+    border: BORDER_VALUE_PATTERN,
+    "border-top": BORDER_VALUE_PATTERN,
+    "border-right": BORDER_VALUE_PATTERN,
+    "border-bottom": BORDER_VALUE_PATTERN,
+    "border-left": BORDER_VALUE_PATTERN,
+    width: SINGLE_SIZE_PATTERN,
+    "min-width": SINGLE_SIZE_PATTERN,
+    "max-width": SINGLE_SIZE_PATTERN,
+    height: SINGLE_SIZE_PATTERN,
+    "min-height": SINGLE_SIZE_PATTERN,
+    "max-height": SINGLE_SIZE_PATTERN,
+    margin: QUAD_SPACING_PATTERN,
+    "margin-top": SINGLE_SIZE_PATTERN,
+    "margin-right": SINGLE_SIZE_PATTERN,
+    "margin-bottom": SINGLE_SIZE_PATTERN,
+    "margin-left": SINGLE_SIZE_PATTERN,
+    padding: QUAD_SPACING_PATTERN,
+    "padding-top": SINGLE_SIZE_PATTERN,
+    "padding-right": SINGLE_SIZE_PATTERN,
+    "padding-bottom": SINGLE_SIZE_PATTERN,
+    "padding-left": SINGLE_SIZE_PATTERN,
+    gap: GAP_PATTERN,
+    "row-gap": SINGLE_SIZE_PATTERN,
+    "column-gap": SINGLE_SIZE_PATTERN,
+    "border-radius": QUAD_SPACING_PATTERN,
+    "border-spacing": GAP_PATTERN,
+    "line-height": /^(?:normal|\d+(?:\.\d+)?(?:px|%|rem|em)?)$/i,
+};
+
+/**
+ * Filters an inline style string against an explicit layout-only CSS property
+ * and value allowlist, rejecting `url()`, `expression()`, `position`, and any
+ * active scripting tokens.
+ */
+function sanitizeSafeInlineStyle(rawStyle: string): string {
+    const declarations = rawStyle.split(";");
+    const safeDeclarations: string[] = [];
+
+    for (const declaration of declarations) {
+        const colonIdx = declaration.indexOf(":");
+        if (colonIdx === -1) continue;
+
+        const prop = declaration.slice(0, colonIdx).trim().toLowerCase();
+        const val = declaration.slice(colonIdx + 1).trim();
+        if (!prop || !val || val.length > 120) continue;
+        if (UNSAFE_STYLE_TOKEN_PATTERN.test(val)) continue;
+
+        const validator = SAFE_LAYOUT_STYLE_VALIDATORS[prop];
+        if (!validator || !validator.test(val)) continue;
+
+        safeDeclarations.push(`${prop}: ${val}`);
+    }
+
+    return safeDeclarations.join("; ");
+}
+
 function sanitizeHtmlWithAllowlist(
     html: string,
     allowedTags: Set<string>,
     allowedAttrsByTag: Record<string, Set<string>>,
     globalAllowedAttrs: Set<string>,
+    options: { allowSafeLayoutStyles?: boolean } = {},
 ): string {
     if (!html || typeof html !== "string") return "";
 
@@ -161,8 +251,16 @@ function sanitizeHtmlWithAllowlist(
         let hasHref = false;
 
         for (const { name, value } of attrs) {
-            // Unconditionally strip event handlers & inline styles
-            if (name.startsWith("on") || name === "style" || name === "srcdoc") continue;
+            // Unconditionally strip event handlers & srcdoc; allow strictly-filtered layout styles only when opted in
+            if (name.startsWith("on") || name === "srcdoc") continue;
+            if (name === "style") {
+                if (!options.allowSafeLayoutStyles) continue;
+                const safeStyle = sanitizeSafeInlineStyle(value);
+                if (safeStyle) {
+                    safeAttrs.push(`style="${escapeHtmlAttr(safeStyle)}"`);
+                }
+                continue;
+            }
             if (!globalAllowedAttrs.has(name) && !(tagAllowed && tagAllowed.has(name))) continue;
 
             if (name === "href" || name === "src") {
@@ -247,9 +345,12 @@ export function sanitizeMarkdownHtml(html: string): string {
             img: new Set(["src", "alt", "title", "width", "height", "align", "loading"]),
             source: new Set(["src", "srcset", "media", "type"]),
             details: new Set(["open"]),
-            th: new Set(["align", "colspan", "rowspan"]),
-            td: new Set(["align", "colspan", "rowspan"]),
+            table: new Set(["width", "align", "border", "cellpadding", "cellspacing"]),
+            tr: new Set(["align", "valign"]),
+            th: new Set(["align", "valign", "width", "colspan", "rowspan"]),
+            td: new Set(["align", "valign", "width", "colspan", "rowspan"]),
         },
         new Set(["align", "class", "id", "title", "data-importer"]),
+        { allowSafeLayoutStyles: true },
     );
 }
