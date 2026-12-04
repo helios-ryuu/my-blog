@@ -23,6 +23,7 @@ export default function Header() {
     const { resolvedTheme, setTheme } = useTheme();
     const theme = mounted && resolvedTheme === "light" ? "light" : "dark";
     const isTogglingThemeRef = useRef(false);
+
     const handleToggleTheme = useCallback(() => {
         if (isTogglingThemeRef.current) return;
         isTogglingThemeRef.current = true;
@@ -42,8 +43,8 @@ export default function Header() {
     return (
         <header className="relative flex h-10 shrink-0 items-center border-b border-(--border-color) bg-background z-50 md:z-50">
             {/* Left: Logo & Breadcrumb */}
-            <div className="relative z-10 hidden h-full max-w-[calc(50%-14rem)] shrink-0 items-center text-foreground md:flex">
-                <Link href="/" aria-label={SITE_NAME} className="ml-16 mr-2 transition-opacity hover:opacity-75">
+            <div className="relative z-10 hidden h-full md:max-w-[calc(100%-22rem)] lg:max-w-[calc(50%-14rem)] shrink-0 items-center text-foreground md:flex md:pl-4 lg:pl-8">
+                <Link href="/" aria-label={SITE_NAME} className="mr-2 transition-opacity hover:opacity-75">
                     <Image src="/favicon.ico" alt="" width={24} height={24} className="h-6 w-6" priority />
                 </Link>
                 {currentRoute && (

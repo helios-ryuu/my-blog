@@ -25,9 +25,10 @@ import { DEFAULT_DOCS_CONFIG, type DocItem, type DocsConfig } from "@/data/docs-
 import { slugifyText } from "@/lib/mdx-frontmatter";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
-import { Button } from "../common/Button";
+import { Button } from "@/components/ui/Button";
+import ConfirmPopup from "../common/ConfirmPopup";
 import { FormField, FormInput, FormMessage, FormTextarea } from "../common/FormFields";
-import BucketManager from "../tabs/BucketManager";
+import MediaPickerModal from "../modals/MediaPickerModal";
 import { CHAR_LIMITS } from "@/types/admin";
 
 interface DocsEditorModalProps {
@@ -65,17 +66,18 @@ export default function DocsEditorModal({
     const [error, setError] = useState<string>("");
 
     const [isPickerOpen, setIsPickerOpen] = useState(false);
+    const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
     const [isContentExpanded, setIsContentExpanded] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
 
     const { ratio, containerRef, handleMouseDown } = useResizablePanel(0.5, 0.25);
 
     useEscapeKey(() => {
-        if (isPickerOpen) {
-            setIsPickerOpen(false);
+        if (isDeleteConfirmOpen) {
+            setIsDeleteConfirmOpen(false);
         } else if (isContentExpanded) {
             setIsContentExpanded(false);
-        } else {
+        } else if (!isPickerOpen) {
             onClose();
         }
     }, true);
@@ -89,15 +91,19 @@ export default function DocsEditorModal({
     }
 
     function handleAddDocSection() {
-        const nextIndex = items.length + 1;
-        const newTitle = `Tài liệu mới ${nextIndex}`;
-        const newSlug = `tai-lieu-moi-${nextIndex}`;
+        const existingSlugs = new Set(items.map((item) => item.slug));
+        let suffix = items.length + 1;
+        while (existingSlugs.has(`tai-lieu-moi-${suffix}`)) {
+            suffix += 1;
+        }
+        const newTitle = t("docsNewSectionTitle", { index: suffix });
+        const newSlug = `tai-lieu-moi-${suffix}`;
         const newItem: DocItem = {
             id: `${newSlug}-${Date.now()}`,
             slug: newSlug,
             title: newTitle,
-            description: "Mô tả ngắn cho mục tài liệu này.",
-            content: `## Giới thiệu\n\nNội dung cho mục **${newTitle}**.`,
+            description: t("docsNewSectionDescription"),
+            content: t("docsNewSectionContent", { title: newTitle }),
             updatedAt: new Date().toISOString(),
         };
         setItems((prev) => [...prev, newItem]);
@@ -108,6 +114,7 @@ export default function DocsEditorModal({
         if (items.length <= 1) return;
         setItems((prev) => prev.filter((_, idx) => idx !== activeIndex));
         setActiveIndex((prev) => Math.max(0, prev - 1));
+        setIsDeleteConfirmOpen(false);
     }
 
     function handleResetDefaultMarkdownDoc() {
@@ -244,11 +251,12 @@ export default function DocsEditorModal({
                         <select
                             value={activeIndex}
                             onChange={(e) => setActiveIndex(Number(e.target.value))}
+                            aria-label={t("docsTopicsLabel")}
                             className="h-8 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground outline-none focus:border-accent"
                         >
                             {items.map((item, idx) => (
                                 <option key={item.id || idx} value={idx}>
-                                    {idx + 1}. {item.title || "(Untitled)"}
+                                    {idx + 1}. {item.title || t("previewUntitled")}
                                 </option>
                             ))}
                         </select>
@@ -265,7 +273,7 @@ export default function DocsEditorModal({
                         {items.length > 1 && (
                             <button
                                 type="button"
-                                onClick={handleDeleteCurrentSection}
+                                onClick={() => setIsDeleteConfirmOpen(true)}
                                 className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 text-xs font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
                             >
                                 <Trash2 size={13} />
@@ -493,7 +501,7 @@ export default function DocsEditorModal({
                         <div className="flex-1 overflow-y-auto p-6">
                             <header className="mb-6 border-b border-(--border-color) pb-4">
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/12 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-accent mb-2">
-                                    Documentation · /{currentItem.slug}
+                                    {t("docsBadgeLabel")} · /{currentItem.slug}
                                 </span>
                                 <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
                                     {currentItem.title || t("previewUntitled")}
@@ -521,38 +529,26 @@ export default function DocsEditorModal({
 
             {/* R2 Image Picker Modal */}
             {isPickerOpen && (
-                <div
-                    className="fixed inset-0 z-[120] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 sm:p-6"
-                    onClick={() => setIsPickerOpen(false)}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t("pickImageModalTitle")}
-                        className="bg-background border border-(--border-color) rounded-lg w-full max-w-5xl h-[80vh] flex flex-col shadow-xl"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-(--border-color)">
-                            <h2 className="text-lg font-semibold">{t("pickImageModalTitle")}</h2>
-                            <button
-                                type="button"
-                                onClick={() => setIsPickerOpen(false)}
-                                className="p-1.5 rounded hover:bg-foreground/10 cursor-pointer text-foreground/60 hover:text-foreground transition-colors"
-                            >
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="flex-1 overflow-hidden p-4">
-                            <BucketManager
-                                mode="picker"
-                                onPick={(file) => {
-                                    insertMarkdownImage(file.publicUrl, file.name);
-                                    setIsPickerOpen(false);
-                                }}
-                            />
-                        </div>
-                    </div>
-                </div>
+                <MediaPickerModal
+                    zIndexClass="z-[120]"
+                    onClose={() => setIsPickerOpen(false)}
+                    onPick={(file) => {
+                        insertMarkdownImage(file.publicUrl, file.name);
+                        setIsPickerOpen(false);
+                    }}
+                />
+            )}
+
+            {/* Confirm Delete Section */}
+            {isDeleteConfirmOpen && currentItem && (
+                <ConfirmPopup
+                    variant="danger"
+                    title={t("docsDeleteSectionTitle")}
+                    message={t("docsDeleteSectionMessage", { title: currentItem.title || currentItem.slug })}
+                    confirmText={tCommon("delete")}
+                    onConfirm={handleDeleteCurrentSection}
+                    onCancel={() => setIsDeleteConfirmOpen(false)}
+                />
             )}
         </div>
     );

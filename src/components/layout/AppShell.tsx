@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale } from "next-intl";
 import { ThemeProvider } from "next-themes";
@@ -9,11 +9,12 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import MobileSearchBar from "@/components/layout/MobileSearchBar";
 import NavigationPanel from "@/components/layout/NavigationPanel";
+import OverlayEffectsLayer from "@/components/layout/OverlayEffectsLayer";
 import PageLoadingShell from "@/components/layout/PageLoadingShell";
 import dynamic from "next/dynamic";
 import { ToastProvider } from "@/components/ui/Toast";
 import { SiteSettingsProvider, useSiteSettings } from "@/contexts/SiteSettingsContext";
-import { AdminCacheProvider } from "@/contexts/AdminCacheContext";
+import { isSafeUrl, sanitizeBannerHtml } from "@/lib/sanitize-html";
 
 const HomeBackground = dynamic(() => import("@/components/ui/HomeBackground"), { ssr: false });
 const PostBackground = dynamic(() => import("@/components/ui/PostBackground"), { ssr: false });
@@ -21,6 +22,7 @@ import { UserProvider } from "@/contexts/UserContext";
 import { DEFAULT_BANNER_CONFIG, type BannerConfig } from "@/config/site";
 import { NAVIGATION_START_EVENT, startNavigationLoading } from "@/lib/navigation-loading";
 import { PostFilterProvider } from "@/contexts/PostFilterContext";
+import type { User } from "@/types/user";
 
 function AppShellContent({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
@@ -39,18 +41,46 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         if (typeof document === "undefined") return;
-        const checkModals = () => {
+        let rafId = 0;
+        const syncModalState = () => {
+            rafId = 0;
             setHasActiveModal(Boolean(document.querySelector('[aria-modal="true"]')));
         };
-        checkModals();
-        const observer = new MutationObserver(checkModals);
+        const scheduleCheck = () => {
+            if (!rafId) rafId = requestAnimationFrame(syncModalState);
+        };
+        const hasModalNode = (nodes: NodeList) => {
+            for (const node of nodes) {
+                if (node instanceof Element && (node.hasAttribute("aria-modal") || node.querySelector('[aria-modal="true"]'))) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        syncModalState();
+        const observer = new MutationObserver((mutations) => {
+            for (const mutation of mutations) {
+                if (mutation.type === "attributes") {
+                    scheduleCheck();
+                    return;
+                }
+                if (mutation.type === "childList" && (hasModalNode(mutation.addedNodes) || hasModalNode(mutation.removedNodes))) {
+                    scheduleCheck();
+                    return;
+                }
+            }
+        });
         observer.observe(document.body, {
             childList: true,
             subtree: true,
             attributes: true,
             attributeFilter: ["aria-modal"],
         });
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            if (rafId) cancelAnimationFrame(rafId);
+        };
     }, []);
 
     useEffect(() => {
@@ -79,13 +109,22 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     }, [navigationTarget]);
 
     function handleClickCapture(event: ReactMouseEvent<HTMLDivElement>) {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (!(event.target instanceof Element)) return;
 
         const link = event.target.closest<HTMLAnchorElement>("a[href]");
         if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+        const rawHref = link.getAttribute("href");
+        if (!rawHref || rawHref.startsWith("#")) return;
         startNavigationLoading(link.href);
     }
+
+    const sanitizedBannerHtml = useMemo(() => {
+        const raw = typeof cfg.content === "object" ? (cfg.content[locale as "vi" | "en"] ?? cfg.content.vi) : cfg.content;
+        return sanitizeBannerHtml(raw);
+    }, [cfg.content, locale]);
+
+    const safeBannerButtonLink = isSafeUrl(cfg.buttonLink, { allowRelative: true }) ? cfg.buttonLink : "#";
 
     return (
         <div
@@ -111,10 +150,10 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                             cooldownMinutes={cfg.cooldownMinutes}
                             content={
                                 <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                                    <span dangerouslySetInnerHTML={{ __html: typeof cfg.content === "object" ? (cfg.content[locale as "vi" | "en"] ?? cfg.content.vi) : cfg.content }} />
+                                    <span dangerouslySetInnerHTML={{ __html: sanitizedBannerHtml }} />
                                     {cfg.hasButton && (
                                         <a
-                                            href={cfg.buttonLink}
+                                            href={safeBannerButtonLink}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             style={{
@@ -167,19 +206,20 @@ export default function AppShell({
     children,
     initialAccentColor,
     initialBannerConfig,
+    initialUser,
 }: {
     children: React.ReactNode;
     initialAccentColor: string;
     initialBannerConfig?: BannerConfig;
+    initialUser?: User | null;
 }) {
     return (
         <ThemeProvider attribute="class" defaultTheme="dark" storageKey="helios-blog-theme" enableSystem={false} enableColorScheme={false}>
             <SiteSettingsProvider initialAccentColor={initialAccentColor} initialBannerConfig={initialBannerConfig}>
-                <UserProvider>
+                <UserProvider initialUser={initialUser}>
                     <ToastProvider>
-                        <AdminCacheProvider>
-                            <AppShellContent>{children}</AppShellContent>
-                        </AdminCacheProvider>
+                        <AppShellContent>{children}</AppShellContent>
+                        <OverlayEffectsLayer />
                     </ToastProvider>
                 </UserProvider>
             </SiteSettingsProvider>

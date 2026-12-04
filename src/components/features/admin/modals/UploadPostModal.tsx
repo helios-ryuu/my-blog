@@ -13,7 +13,7 @@ import {
     X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "../common/Button";
+import { Button } from "@/components/ui/Button";
 import { FormField, FormInput, FormSelectDropdown, FormTextarea } from "../common/FormFields";
 import { TagSelector } from "../common/TagSelector";
 import {
@@ -236,6 +236,9 @@ export default function UploadPostModal({
                 <div className="flex-1 overflow-y-auto p-5 space-y-5">
                     {/* Dropzone */}
                     <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={t("uploadMdxDropzoneTitle")}
                         onDragOver={(e) => {
                             e.preventDefault();
                             setIsDragging(true);
@@ -243,6 +246,12 @@ export default function UploadPostModal({
                         onDragLeave={() => setIsDragging(false)}
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                fileInputRef.current?.click();
+                            }
+                        }}
                         className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-all cursor-pointer ${
                             isDragging
                                 ? "border-accent bg-accent/10"

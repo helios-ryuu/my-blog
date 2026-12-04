@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { updateTag, deleteTag, getTagById } from "@/lib/tags-db";
 import { apiSuccess, apiError, handleRouteError, parseIdParam, revalidateTags } from "@/lib/api-helpers";

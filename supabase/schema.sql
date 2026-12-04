@@ -1,5 +1,5 @@
--- Helios Space v2.0 - complete fresh database initialization
--- This is the single source of truth for the project database schema.
+-- Helios Space v3.3 - complete fresh database initialization
+-- Single source of truth for Supabase Postgres tables, indexes, triggers, and RLS.
 begin;
 
 create extension if not exists pgcrypto;
@@ -114,6 +114,10 @@ create table if not exists public.site_settings (
     constraint site_settings_key_format check (key ~ '^[a-z][a-z0-9_]*$')
 );
 
+-- Public settings keys stored as JSONB:
+--   - 'accent_color': hex string (e.g. "#ff6b2b")
+--   - 'banner_config': bilingual BannerConfig JSON object
+--   - 'docs_config': DocsConfig JSON object ({ items: DocItem[] })
 insert into public.site_settings (key, value, is_public)
 values ('accent_color', to_jsonb('#ff6b2b'::text), true)
 on conflict (key) do nothing;

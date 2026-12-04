@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
     BookOpen,
@@ -23,7 +23,7 @@ import CategoryManagementSection from "../sections/CategoryManagementSection";
 import PostAdvancedSelector from "../common/PostAdvancedSelector";
 import SeriesAdvancedSelector from "../common/SeriesAdvancedSelector";
 import TagAdvancedSelector from "../common/TagAdvancedSelector";
-import { Button } from "../common/Button";
+import { Button } from "@/components/ui/Button";
 import { downloadMdxTemplate } from "@/lib/mdx-frontmatter";
 import type { DocsConfig } from "@/data/docs-content";
 import type {
@@ -80,6 +80,14 @@ export default function ManagementTab({
     const [selectedSeries, setSelectedSeries] = useState<AdminSeries | null>(null);
     const [selectedTag, setSelectedTag] = useState<AdminTag | null>(null);
 
+    useEffect(() => {
+        setSelectedPost((prev) => (prev ? posts.find((p) => p.id === prev.id) ?? null : null));
+    }, [posts]);
+
+    useEffect(() => {
+        setSelectedTag((prev) => (prev ? tags.find((item) => item.id === prev.id) ?? null : null));
+    }, [tags]);
+
     const refreshLabel = loadedTime
         ? `${tCommon("refresh")} • ${loadedTime}`
         : tCommon("refresh");
@@ -121,12 +129,12 @@ export default function ManagementTab({
                     </span>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                <div className="grid grid-cols-1 lg:grid-cols-[0.88fr_1fr_1.12fr] gap-3.5">
                     {/* Card 1: Create Post */}
                     <button
                         type="button"
                         onClick={onAddPost}
-                        className="lg:col-span-3 flex flex-col justify-between rounded-xl border border-accent/30 bg-accent/12 p-4 text-left transition-all hover:bg-accent/20 hover:border-accent/50 cursor-pointer group"
+                        className="flex flex-col justify-between rounded-xl border border-accent/30 bg-accent/12 p-4 text-left transition-all hover:bg-accent/20 hover:border-accent/50 cursor-pointer group"
                     >
                         <div>
                             <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-accent/25 text-accent">
@@ -146,7 +154,7 @@ export default function ManagementTab({
                     </button>
 
                     {/* Card 2: Upload Post (.mdx) + Download Template */}
-                    <div className="lg:col-span-4 flex flex-col justify-between rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4">
+                    <div className="flex flex-col justify-between rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4">
                         <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
                                 <div className="flex items-center gap-2.5">
@@ -158,7 +166,7 @@ export default function ManagementTab({
                                     </h4>
                                 </div>
                                 <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-yellow-500">
-                                    Draft
+                                    {t("statusDraft")}
                                 </span>
                             </div>
                             <p className="text-xs text-foreground/60 leading-relaxed">
@@ -182,13 +190,13 @@ export default function ManagementTab({
                                 className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground/75 hover:border-accent hover:text-accent transition-colors cursor-pointer"
                             >
                                 <Download size={13} />
-                                <span>Template</span>
+                                <span>{t("templateShort")}</span>
                             </button>
                         </div>
                     </div>
 
                     {/* Card 3: Unified Find / Edit / Delete Post */}
-                    <div className="lg:col-span-5 flex flex-col justify-between rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 space-y-3">
+                    <div className="flex flex-col justify-between rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 space-y-3">
                         <div>
                             <h4 className="font-semibold text-sm text-foreground">
                                 {t("manageExistingPostTitle")}
@@ -339,7 +347,7 @@ export default function ManagementTab({
                                             <h4 className="text-sm font-semibold text-foreground">
                                                 {t("tagsManagementTitle")}
                                             </h4>
-                                            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.2 text-[10px] font-medium text-blue-400">
+                                            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-400">
                                                 {tags.length}
                                             </span>
                                         </div>
@@ -434,9 +442,9 @@ export default function ManagementTab({
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-(--border-color)/80 bg-background/40 p-2.5 scrollbar-thin">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-(--border-color)/80 bg-background/40 p-2.5">
                     <span className="shrink-0 text-xs font-semibold text-foreground/70">
-                        {t("docsTopicsLabel")}:
+                        {t("docsTopicsLabel")}
                     </span>
                     {docsConfig.items.map((item, idx) => (
                         <button
@@ -445,7 +453,7 @@ export default function ManagementTab({
                             onClick={() => onOpenDocsEditor(item.slug)}
                             className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-(--border-color) bg-background px-2.5 py-1 text-xs text-foreground/85 hover:border-accent hover:bg-accent/10 hover:text-foreground transition-all cursor-pointer shadow-2xs"
                         >
-                            <span className="rounded-full bg-accent/15 px-1.5 py-0.2 text-[10px] font-mono font-semibold text-accent">
+                            <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-accent">
                                 {idx + 1}
                             </span>
                             <span className="font-medium">{item.title}</span>

@@ -2,11 +2,11 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import { PostCard, PostListItem } from "@/components/features/post";
 import Select from "@/components/ui/Select";
 import MultiSelect from "@/components/ui/MultiSelect";
-import Button from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { ChevronLeft, ChevronRight, LayoutGrid, List } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { startNavigationLoading } from "@/lib/navigation-loading";
@@ -42,6 +42,7 @@ const variants = {
 
 export default function PostListClient({ posts, allTags, allCategories }: PostListClientProps) {
     const t = useTranslations("post");
+    const tCommon = useTranslations("common");
     const searchParams = useSearchParams();
     const router = useRouter();
     const { isMobileFilterOpen } = usePostFilter();
@@ -62,7 +63,7 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
 
     const [currentPage, setCurrentPage] = useState(1);
     const [direction, setDirection] = useState(0);
-    const [postsPerPage, setPostsPerPage] = useState(4);
+    const [postsPerPage, setPostsPerPage] = useState(12);
     const [isMobile, setIsMobile] = useState(false);
 
     // Responsive posts per page and mobile detection
@@ -77,7 +78,7 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
             } else if (mobile) {
                 setPostsPerPage(Infinity);
             } else {
-                setPostsPerPage(4);
+                setPostsPerPage(12);
             }
         };
 
@@ -88,6 +89,7 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
     }, [viewMode]);
 
     const updateUrl = (newParams: Partial<{ tags: string[], levels: PostLevel[], category: string, type: PostType | "", sort: string, view: ViewMode }>) => {
+        setCurrentPage(1);
         const tag = newParams.tags !== undefined ? newParams.tags : selectedTags;
         const levels = newParams.levels !== undefined ? newParams.levels : selectedLevels;
         const c = newParams.category !== undefined ? newParams.category : selectedCategory;
@@ -428,7 +430,7 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
                             animate="center"
                             exit="exit"
                             transition={{ duration: 0.3, ease: "easeInOut" }}
-                            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6"
+                            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
                         >
                             {filteredPosts
                                 .slice((currentPage - 1) * postsPerPage, currentPage * postsPerPage)
@@ -459,6 +461,8 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
             {filteredPosts.length > postsPerPage && (
                 <div className="mt-2 flex items-center justify-center gap-4">
                     <button
+                        type="button"
+                        aria-label={tCommon("previousPage")}
                         onClick={() => {
                             setDirection(-1);
                             setCurrentPage((p) => Math.max(1, p - 1));
@@ -472,6 +476,8 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
                         {t("pagination", { current: currentPage, total: Math.ceil(filteredPosts.length / postsPerPage) })}
                     </span>
                     <button
+                        type="button"
+                        aria-label={tCommon("nextPage")}
                         onClick={() => {
                             setDirection(1);
                             setCurrentPage((p) => Math.min(Math.ceil(filteredPosts.length / postsPerPage), p + 1));

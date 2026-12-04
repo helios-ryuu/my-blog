@@ -7,7 +7,8 @@ import { PostCard } from "@/components/features/post";
 import PageHeader from "@/components/layout/PageHeader";
 import { getCategoryBySlug } from "@/lib/categories-db";
 import { listPosts } from "@/lib/posts-db";
-import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabasePublicClient, hasSupabasePublicConfig } from "@/lib/supabase/public";
+import { toIsoDate } from "@/lib/format";
 
 interface Props {
     params: Promise<{ type: string }>;
@@ -15,13 +16,14 @@ interface Props {
 
 const getCachedCategory = unstable_cache(
     async (slug: string) => {
+        if (!hasSupabasePublicConfig()) return null;
         const supabase = createSupabasePublicClient();
         const category = await getCategoryBySlug(supabase, slug);
         if (!category) return null;
         const { items } = await listPosts(supabase, {
             category: slug,
             publishedOnly: true,
-            pageSize: 50,
+            pageSize: 500,
         });
         return { category, items };
     },
@@ -31,8 +33,11 @@ const getCachedCategory = unstable_cache(
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { type } = await params;
-    const data = await getCachedCategory(type);
-    if (!data) return { title: "Không tìm thấy" };
+    const [data, tNotFound] = await Promise.all([
+        getCachedCategory(type),
+        getTranslations("notFound"),
+    ]);
+    if (!data) return { title: tNotFound("title") };
     return { title: data.category.name, description: data.category.description };
 }
 
@@ -75,7 +80,7 @@ export default async function CategoryPage({ params }: Props) {
                                     image={post.image_url ?? undefined}
                                     title={post.title}
                                     description={post.description}
-                                    date={new Date(date).toISOString().split("T")[0]}
+                                    date={toIsoDate(date)}
                                     readingTime={post.reading_time}
                                     level={post.level}
                                     tags={post.tags.map((tag) => tag.name)}

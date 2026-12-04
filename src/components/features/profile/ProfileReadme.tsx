@@ -1,30 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
-import { marked } from "marked";
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
 interface ProfileReadmeProps {
-    markdown: string;
+    htmlContent: string;
 }
 
-export default function ProfileReadme({ markdown }: ProfileReadmeProps) {
+export default function ProfileReadme({ htmlContent }: ProfileReadmeProps) {
     const t = useTranslations("profile");
 
-    const htmlContent = useMemo(() => {
-        try {
-            return marked.parse(markdown, { gfm: true, breaks: true }) as string;
-        } catch {
-            return `<p>${t("parseError")}</p>`;
-        }
-    }, [markdown, t]);
-
     return (
-        <div className="relative rounded-2xl border border-(--border-color)/70 bg-background/60 backdrop-blur-xl p-6 sm:p-8 shadow-xl">
+        <div className="relative rounded-2xl border border-(--border-color)/70 bg-background/80 backdrop-blur-xl p-6 sm:p-8 shadow-xl">
             {/* Header action bar */}
-            <div className="flex items-center justify-between pb-4 mb-6 border-b border-(--border-color)/60">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-(--border-color)/60">
                 <div className="flex items-center gap-2.5">
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/15 text-accent border border-accent/25">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">

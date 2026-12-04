@@ -48,7 +48,7 @@ function imageValue(value: unknown): string | null {
     if (typeof value !== "string") throw new HttpError(400, "image_url must be a string or null");
     const imageUrl = value.trim();
     if (imageUrl.length > 2048) throw new HttpError(400, "image_url must be 2048 characters or fewer");
-    if (!imageUrl.startsWith("/") && !/^https?:\/\//i.test(imageUrl)) {
+    if (imageUrl.startsWith("//") || (!imageUrl.startsWith("/") && !/^https?:\/\//i.test(imageUrl))) {
         throw new HttpError(400, "image_url must be an absolute HTTP URL or a site-relative path");
     }
     return imageUrl;
@@ -78,10 +78,15 @@ function readingTimeValue(value: unknown): number {
     return Number(value);
 }
 
-function nullablePositiveInteger(value: unknown, field: string): number | null {
+function nullablePositiveInteger(value: unknown, field: string, max?: number): number | null {
     if (value === null) return null;
-    if (!Number.isSafeInteger(value) || Number(value) < 1) {
-        throw new HttpError(400, `${field} must be a positive integer or null`);
+    if (!Number.isSafeInteger(value) || Number(value) < 1 || (max !== undefined && Number(value) > max)) {
+        throw new HttpError(
+            400,
+            max !== undefined
+                ? `${field} must be an integer between 1 and ${max} or null`
+                : `${field} must be a positive integer or null`,
+        );
     }
     return Number(value);
 }
@@ -108,7 +113,7 @@ function parsePostInput(value: unknown, partial: boolean): Partial<PostInput> {
     }
     if ("reading_time" in input) parsed.reading_time = readingTimeValue(input.reading_time);
     if ("series_id" in input) parsed.series_id = nullablePositiveInteger(input.series_id, "series_id");
-    if ("series_order" in input) parsed.series_order = nullablePositiveInteger(input.series_order, "series_order");
+    if ("series_order" in input) parsed.series_order = nullablePositiveInteger(input.series_order, "series_order", 32767);
     if ("published" in input) {
         if (typeof input.published !== "boolean") throw new HttpError(400, "published must be a boolean");
         parsed.published = input.published;

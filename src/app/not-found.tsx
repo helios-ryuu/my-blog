@@ -6,7 +6,7 @@ export default async function NotFound() {
     const t = await getTranslations("notFound");
 
     return (
-        <main className="mx-auto flex min-h-[55vh] max-w-3xl flex-col items-center justify-center px-4 py-16 text-center">
+        <div className="mx-auto flex min-h-[55vh] max-w-3xl flex-col items-center justify-center px-4 py-16 text-center">
             <FileQuestion className="h-10 w-10 text-accent" aria-hidden="true" />
             <p className="mt-5 font-mono text-sm text-foreground/50">404</p>
             <h1 className="mt-2 text-2xl font-semibold text-foreground">{t("title")}</h1>
@@ -27,6 +27,6 @@ export default async function NotFound() {
                     {t("posts")}
                 </Link>
             </div>
-        </main>
+        </div>
     );
 }

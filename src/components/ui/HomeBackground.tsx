@@ -2,6 +2,7 @@
 
 import { useTheme } from 'next-themes';
 import { useSiteSettings } from '@/contexts/SiteSettingsContext';
+import { useMounted } from '@/hooks';
 import WebThreads from './WebThreads';
 import { useEffect, useState, useRef } from 'react';
 
@@ -12,7 +13,7 @@ interface HomeBackgroundProps {
 export default function HomeBackground({ className = '' }: HomeBackgroundProps) {
   const { accentColor } = useSiteSettings();
   const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
   const [isMobile, setIsMobile] = useState(true);
   const rafRef = useRef<number>(0);
   const targetRef = useRef({ x: -1000, y: -1000, visible: false });
@@ -20,7 +21,6 @@ export default function HomeBackground({ className = '' }: HomeBackgroundProps) 
   const spotlightRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setMounted(true);
     const checkMobile = () => {
       const mobile = window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches;
       setIsMobile(mobile);
@@ -35,44 +35,64 @@ export default function HomeBackground({ className = '' }: HomeBackgroundProps) 
 
   useEffect(() => {
     if (isMobile) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+    const animate = () => {
+      rafRef.current = 0;
+      if (!targetRef.current.visible) {
+        if (spotlightRef.current && spotlightRef.current.style.opacity !== '0') {
+          spotlightRef.current.style.opacity = '0';
+        }
+        return;
+      }
+
+      currPos.current.x = currPos.current.x < 0 ? targetRef.current.x : lerp(currPos.current.x, targetRef.current.x, 0.14);
+      currPos.current.y = currPos.current.y < 0 ? targetRef.current.y : lerp(currPos.current.y, targetRef.current.y, 0.14);
+      if (spotlightRef.current) {
+        if (spotlightRef.current.style.opacity !== '1') {
+          spotlightRef.current.style.opacity = '1';
+        }
+        spotlightRef.current.style.background = `radial-gradient(300px circle at ${currPos.current.x}px ${currPos.current.y}px, color-mix(in srgb, ${accentColor || '#ff6b2b'} ${resolvedTheme === 'light' ? '6%' : '10%'}, transparent), transparent 70%)`;
+      }
+
+      const settled =
+        Math.abs(targetRef.current.x - currPos.current.x) < 0.5 &&
+        Math.abs(targetRef.current.y - currPos.current.y) < 0.5;
+      if (!settled) {
+        rafRef.current = requestAnimationFrame(animate);
+      }
+    };
+
+    const scheduleFrame = () => {
+      if (!rafRef.current) {
+        rafRef.current = requestAnimationFrame(animate);
+      }
+    };
 
     const handleMouseMove = (e: MouseEvent) => {
       targetRef.current = { x: e.clientX, y: e.clientY, visible: true };
+      scheduleFrame();
     };
 
     const handleMouseLeave = () => {
       targetRef.current.visible = false;
+      scheduleFrame();
     };
 
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     document.addEventListener('mouseleave', handleMouseLeave);
 
-    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-    const animate = () => {
-      if (!targetRef.current.visible) {
-        if (spotlightRef.current && spotlightRef.current.style.opacity !== '0') {
-          spotlightRef.current.style.opacity = '0';
-        }
-      } else {
-        currPos.current.x = currPos.current.x < 0 ? targetRef.current.x : lerp(currPos.current.x, targetRef.current.x, 0.14);
-        currPos.current.y = currPos.current.y < 0 ? targetRef.current.y : lerp(currPos.current.y, targetRef.current.y, 0.14);
-        if (spotlightRef.current) {
-          if (spotlightRef.current.style.opacity !== '1') {
-            spotlightRef.current.style.opacity = '1';
-          }
-          spotlightRef.current.style.background = `radial-gradient(300px circle at ${currPos.current.x}px ${currPos.current.y}px, color-mix(in srgb, ${accentColor || '#ff6b2b'} ${resolvedTheme === 'light' ? '6%' : '10%'}, transparent), transparent 70%)`;
-        }
-      }
-      rafRef.current = requestAnimationFrame(animate);
-    };
-
-    rafRef.current = requestAnimationFrame(animate);
-
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseleave', handleMouseLeave);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
   }, [isMobile, accentColor, resolvedTheme]);
 

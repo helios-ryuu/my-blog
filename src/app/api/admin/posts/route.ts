@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { listPosts, createPost } from "@/lib/posts-db";
 import { apiSuccess, handleRouteError, HttpError, revalidatePosts } from "@/lib/api-helpers";

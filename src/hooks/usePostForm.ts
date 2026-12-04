@@ -55,7 +55,7 @@ export function usePostForm(opts: UsePostFormOptions) {
             const [tagsResponse, categoriesResponse, seriesResponse] = await Promise.all([
                 fetch("/api/admin/tags"),
                 fetch("/api/admin/categories"),
-                fetch("/api/admin/series?pageSize=50"),
+                fetch("/api/admin/series?pageSize=500"),
             ]);
             const [tagsResult, categoriesResult, seriesResult] = await Promise.all([
                 tagsResponse.json(),
@@ -166,14 +166,15 @@ export function usePostForm(opts: UsePostFormOptions) {
             });
             const json = await res.json();
             if (!json.success) throw new Error(json.message || t("savePostError"));
-            onShowToast?.("success", mode === "create" ? t("postCreated") : t("postUpdated"));
             const successMsg = !formData.published
                 ? t("draftSaved")
                 : mode === "create"
                     ? t("postCreated")
                     : t("postUpdated");
             onShowToast?.("success", successMsg);
-            setFlashToast("success", successMsg);
+            if (!onSuccess) {
+                setFlashToast("success", successMsg);
+            }
             onSuccess?.({ id: json.data.id, slug: json.data.slug });
         } catch (e) {
             const msg = e instanceof Error ? e.message : t("unknownError");

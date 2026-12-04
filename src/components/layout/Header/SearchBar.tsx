@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -16,13 +16,45 @@ interface SearchItem {
     tags?: string[];
 }
 
+interface SearchDataCache {
+    posts: SearchItem[];
+    tags: SearchItem[];
+}
+
+let cachedSearchData: SearchDataCache | null = null;
+let searchDataPromise: Promise<SearchDataCache> | null = null;
+
+async function loadSearchItems(): Promise<SearchDataCache> {
+    if (cachedSearchData) return cachedSearchData;
+    if (!searchDataPromise) {
+        searchDataPromise = fetch("/api/search")
+            .then((response) => response.json())
+            .then((result) => {
+                if (result.success) {
+                    cachedSearchData = {
+                        posts: result.data.posts || [],
+                        tags: result.data.tags || [],
+                    };
+                    return cachedSearchData;
+                }
+                return { posts: [], tags: [] };
+            })
+            .catch(() => ({ posts: [], tags: [] }))
+            .finally(() => {
+                searchDataPromise = null;
+            });
+    }
+    return searchDataPromise;
+}
+
 export default function SearchBar() {
     const t = useTranslations("search");
     const router = useRouter();
+    const listboxId = useId();
     const [query, setQuery] = useState("");
     const [isOpen, setIsOpen] = useState(false);
     const [isFocused, setIsFocused] = useState(false);
-    const [items, setItems] = useState<{ posts: SearchItem[]; tags: SearchItem[] }>({ posts: [], tags: [] });
+    const [items, setItems] = useState<SearchDataCache>(() => cachedSearchData ?? { posts: [], tags: [] });
     const [selectedIndex, setSelectedIndex] = useState(-1);
     const inputRef = useRef<HTMLInputElement>(null);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -32,13 +64,14 @@ export default function SearchBar() {
         { type: "posts", title: t("allPosts"), path: "/post" },
     ], [t]);
 
-    useEffect(() => {
-        fetch("/api/search")
-            .then((response) => response.json())
-            .then((result) => {
-                if (result.success) setItems({ posts: result.data.posts || [], tags: result.data.tags || [] });
-            })
-            .catch(() => undefined);
+    const ensureSearchLoaded = useCallback(() => {
+        if (cachedSearchData) {
+            setItems(cachedSearchData);
+            return;
+        }
+        void loadSearchItems().then((data) => {
+            setItems(data);
+        });
     }, []);
 
     const results = useMemo(() => {
@@ -91,13 +124,19 @@ export default function SearchBar() {
             <div className="relative">
                 <input
                     ref={inputRef}
+                    role="combobox"
+                    aria-expanded={isOpen}
+                    aria-controls={listboxId}
+                    aria-autocomplete="list"
                     value={query}
                     onChange={(event) => {
+                        ensureSearchLoaded();
                         setQuery(event.target.value);
                         setSelectedIndex(-1);
                         setIsOpen(Boolean(event.target.value.trim()));
                     }}
                     onFocus={() => {
+                        ensureSearchLoaded();
                         setIsFocused(true);
                         setIsOpen(Boolean(query.trim()));
                     }}
@@ -114,11 +153,18 @@ export default function SearchBar() {
                 )}
             </div>
             {isOpen && (
-                <div className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-lg border border-(--border-color) bg-background py-2 shadow-lg">
+                <div
+                    id={listboxId}
+                    role="listbox"
+                    className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-lg border border-(--border-color) bg-background py-2 shadow-lg"
+                >
                     {results.length ? results.map((item, index) => (
                         <button
                             key={`${item.type}-${item.path}`}
                             type="button"
+                            role="option"
+                            aria-selected={selectedIndex === index}
+                            onClick={() => goTo(item.path)}
                             onPointerDown={(event) => {
                                 if (event.pointerType === "mouse" && event.button !== 0) return;
                                 event.preventDefault();

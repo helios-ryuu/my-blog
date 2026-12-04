@@ -11,7 +11,7 @@ if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger, GSAPSplitText);
 }
 
-export interface ShuffleProps {
+interface ShuffleProps {
   text: string;
   className?: string;
   style?: React.CSSProperties;

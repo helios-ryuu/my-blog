@@ -31,10 +31,9 @@ const calculateSpotlightValues = (radius: number) => ({
   fadeDistance: radius * 0.75
 });
 
-const updateCardGlowProperties = (card: HTMLElement, mouseX: number, mouseY: number, glow: number, radius: number) => {
-  const rect = card.getBoundingClientRect();
-  const relativeX = ((mouseX - rect.left) / rect.width) * 100;
-  const relativeY = ((mouseY - rect.top) / rect.height) * 100;
+const updateCardGlowProperties = (card: HTMLElement, rect: DOMRect, mouseX: number, mouseY: number, glow: number, radius: number) => {
+  const relativeX = ((mouseX - rect.left) / Math.max(rect.width, 1)) * 100;
+  const relativeY = ((mouseY - rect.top) / Math.max(rect.height, 1)) * 100;
 
   card.style.setProperty("--glow-x", `${relativeX}%`);
   card.style.setProperty("--glow-y", `${relativeY}%`);
@@ -87,6 +86,7 @@ export const BentoParticleCard: React.FC<{
     magnetismAnimationRef.current?.kill();
 
     particlesRef.current.forEach((particle) => {
+      gsap.killTweensOf(particle);
       gsap.to(particle, {
         scale: 0,
         opacity: 0,
@@ -241,7 +241,7 @@ export const BentoParticleCard: React.FC<{
   );
 };
 
-export const GlobalBentoSpotlight: React.FC<{
+const GlobalBentoSpotlight: React.FC<{
   gridRef: React.RefObject<HTMLDivElement | null>;
   disableAnimations?: boolean;
   enabled?: boolean;
@@ -323,7 +323,7 @@ export const GlobalBentoSpotlight: React.FC<{
           glowIntensity = (fadeDistance - effectiveDistance) / (fadeDistance - proximity);
         }
 
-        updateCardGlowProperties(cardElement, e.clientX, e.clientY, glowIntensity, spotlightRadius);
+        updateCardGlowProperties(cardElement, cardRect, e.clientX, e.clientY, glowIntensity, spotlightRadius);
       });
 
       gsap.to(spotlightRef.current, {

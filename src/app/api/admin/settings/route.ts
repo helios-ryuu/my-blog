@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, handleRouteError } from "@/lib/api-helpers";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 import { getAccentColor, updateAccentColor, getBannerConfig, updateBannerConfig } from "@/lib/site-settings";
 
 export async function GET() {

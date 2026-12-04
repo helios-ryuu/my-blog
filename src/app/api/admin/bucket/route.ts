@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { apiError, apiSuccess, handleRouteError } from "@/lib/api-helpers";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 import {
     MEDIA_BUCKET_NAME,
     cleanStoragePath,
@@ -53,13 +53,15 @@ export async function DELETE(req: NextRequest) {
     try {
         await requireAdmin();
         const body = await req.json().catch(() => ({}));
-        if (typeof body.path !== "string" || !body.path) return apiError("path is required", 400);
+        if (typeof body.path !== "string") return apiError("path is required", 400);
+        const cleanPath = cleanStoragePath(body.path);
+        if (!cleanPath) return apiError("path is required", 400);
 
         const targets = body.type === "folder"
-            ? await listMediaKeys(body.path)
-            : [cleanStoragePath(body.path)];
+            ? await listMediaKeys(cleanPath)
+            : [cleanPath];
         await deleteMediaObjects(targets);
-        return apiSuccess({ path: body.path, removed: targets.length });
+        return apiSuccess({ path: cleanPath, removed: targets.length });
     } catch (error) {
         return handleRouteError(error);
     }

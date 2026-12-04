@@ -1,8 +1,9 @@
 import { getAllPostsMeta, getPostBySlug, getPublishedSeriesPosts, getRelatedPosts } from "@/lib/posts";
 import { shouldBypassImageOptimization } from "@/lib/images";
+import { extractTocHeadings } from "@/lib/toc";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
-import { mdxComponents } from "../../../../mdx-components";
+import { createMDXComponents } from "../../../../mdx-components";
 import rehypePrettyCode from "rehype-pretty-code";
 import remarkGfm from "remark-gfm";
 import Image from "next/image";
@@ -10,19 +11,27 @@ import { RelatedPosts, MobileTocBar, PostMeta, PostShareActions, PostCategoryBad
 import TagList from "@/components/ui/TagList";
 import { Metadata } from "next";
 import { unstable_cache } from "next/cache";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
-// Cache post data for faster subsequent loads
-const getCachedPost = unstable_cache(
-    async (slug: string) => getPostBySlug(slug),
-    ["post-detail"],
-    { revalidate: 60, tags: ["posts"] }
-);
+// Cache post data per slug with targeted invalidation tags
+function getCachedPost(slug: string) {
+    return unstable_cache(
+        async () => getPostBySlug(slug),
+        ["post-detail", slug],
+        { revalidate: 60, tags: ["posts", `post-${slug}`] },
+    )();
+}
 
 const getCachedRelatedPosts = unstable_cache(
     async (slug: string, tags: string[]) => getRelatedPosts(slug, tags),
     ["related-posts"],
     { revalidate: 60, tags: ["posts"] }
+);
+
+const getCachedSeriesPosts = unstable_cache(
+    async (seriesId: number) => getPublishedSeriesPosts(seriesId),
+    ["series-posts"],
+    { revalidate: 60, tags: ["posts", "series"] }
 );
 
 interface Props {
@@ -43,7 +52,11 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params;
-    const [post, t] = await Promise.all([getCachedPost(slug), getTranslations("notFound")]);
+    const [post, t, locale] = await Promise.all([
+        getCachedPost(slug),
+        getTranslations("notFound"),
+        getLocale(),
+    ]);
 
     if (!post) {
         return {
@@ -67,7 +80,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
                     alt: post.title,
                 },
             ] : [],
-            locale: "vi_VN",
+            locale: locale === "vi" ? "vi_VN" : "en_US",
             type: "article",
             publishedTime: post.date,
         },
@@ -95,20 +108,23 @@ export default async function BlogPostPage({ params }: Props) {
 
     const [relatedPosts, seriesPosts] = await Promise.all([
         getCachedRelatedPosts(slug, post.tags || []),
-        post.series ? getPublishedSeriesPosts(post.series.id) : Promise.resolve([]),
+        post.series ? getCachedSeriesPosts(post.series.id) : Promise.resolve([]),
     ]);
+
+    const headings = extractTocHeadings(post.content);
+    const { content: _discardContent, ...postSummary } = post;
 
     return (
         <div className="flex flex-col bg-background">
-            {/* Mobile TOC Bar - chỉ hiển thị trên màn hình nhỏ dưới md (khi sidebar TOC ẩn) */}
-            <div className="shrink-0 z-40 md:hidden">
-                <MobileTocBar title={post.title} content={post.content} />
+            {/* Mobile TOC Bar - sticky on mobile below md */}
+            <div className="sticky top-0 shrink-0 z-40 md:hidden">
+                <MobileTocBar title={post.title} headings={headings} />
             </div>
 
             <div className="flex gap-2 px-4 md:px-0 max-w-dvw mx-auto w-full">
                 <aside className="hidden md:block w-68 flex-none border-r border-(--border-color)">
                     <div className="sticky top-0 h-[calc(100vh-6rem)] overflow-hidden">
-                        <TableOfContents content={post.content} />
+                        <TableOfContents headings={headings} />
                     </div>
                 </aside>
 
@@ -144,10 +160,10 @@ export default async function BlogPostPage({ params }: Props) {
                         {post.tags && <TagList tags={post.tags} showLeadingHash />}
                     </header>
 
-                    <div className="prose prose-lg dark:prose-invert max-w-none pb-8">
+                    <div className="prose prose-lg max-w-none pb-8">
                         <MDXRemote
                             source={post.content}
-                            components={mdxComponents}
+                            components={createMDXComponents()}
                             options={{
                                 mdxOptions: {
                                     remarkPlugins: [remarkGfm],
@@ -155,13 +171,18 @@ export default async function BlogPostPage({ params }: Props) {
                                 },
                             }}
                         />
-                        <PostShareActions post={post} />
+                        <PostShareActions post={postSummary} />
                         <SeriesNavigation currentSlug={post.slug} posts={seriesPosts} />
+                        {relatedPosts.length > 0 && (
+                            <div className="mt-10 border-t border-(--border-color) pt-6 xl:hidden">
+                                <RelatedPosts posts={relatedPosts} />
+                            </div>
+                        )}
                     </div>
                 </article>
 
                 {/* Related posts panel */}
-                <aside className="hidden xl:block w-72 flex-none pt-6 pb-10 pr-4 xs:px-2">
+                <aside className="hidden xl:block w-72 flex-none pt-6 pb-10 pr-4">
                     <div className="sticky top-0 max-h-[calc(100vh-6rem)] overflow-y-auto">
                         <RelatedPosts posts={relatedPosts} />
                     </div>

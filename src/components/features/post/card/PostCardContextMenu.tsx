@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Link2, QrCode, FileCode } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -52,20 +53,28 @@ export default function PostCardContextMenu({
     }, [onClose]);
 
     // Adjust position to stay within viewport (Force Top-Left relative to cursor)
+    const clampedLeft = typeof window !== "undefined"
+        ? Math.min(Math.max(x, 212), Math.max(212, window.innerWidth - 8))
+        : Math.max(x, 212);
     const adjustedStyle = {
-        left: `${Math.max(x, 170)}px`, // Ensure it doesn't go off-screen left
-        top: `${Math.max(y, 150)}px`,   // Ensure it doesn't go off-screen top (increased height for new items)
-        transform: 'translate(-100%, -100%)'
+        left: `${clampedLeft}px`,
+        top: `${Math.max(y, 150)}px`,
+        transform: "translate(-100%, -100%)",
     };
 
-    return (
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
         <div
             ref={menuRef}
+            role="menu"
             className="fixed z-100 min-w-[200px] p-1 rounded-md border border-(--border-color) bg-background shadow-lg flex flex-col"
             style={adjustedStyle}
         >
             {/* Share as Link */}
             <button
+                type="button"
+                role="menuitem"
                 onClick={(e) => {
                     e.stopPropagation();
                     onCopyLink();
@@ -78,6 +87,8 @@ export default function PostCardContextMenu({
 
             {/* Share as QR Card */}
             <button
+                type="button"
+                role="menuitem"
                 onClick={(e) => {
                     e.stopPropagation();
                     onShareQR();
@@ -91,6 +102,8 @@ export default function PostCardContextMenu({
             <div className="my-1 border-t border-(--border-color)/50"></div>
             {/* Download as Markdown */}
             <button
+                type="button"
+                role="menuitem"
                 onClick={(e) => {
                     e.stopPropagation();
                     onDownloadMarkdown?.();
@@ -100,6 +113,7 @@ export default function PostCardContextMenu({
                 <FileCode className="w-4 h-4" />
                 <span className="whitespace-nowrap">{t("downloadMarkdown")}</span>
             </button>
-        </div>
+        </div>,
+        document.body,
     );
 }

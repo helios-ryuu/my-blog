@@ -9,9 +9,10 @@ import {
     Search,
     X,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Select from "@/components/ui/Select";
 import EntityCombobox from "./EntityCombobox";
+import { formatLocalizedDate } from "@/lib/format";
 import { LEVELS, type AdminCategory, type AdminPost, type AdminTag } from "@/types/admin";
 import { POST_LEVEL_LABEL_KEYS } from "@/types/database";
 
@@ -24,14 +25,10 @@ interface PostAdvancedSelectorProps {
     onChange: (post: AdminPost | null) => void;
 }
 
-function formatDate(value?: string | null) {
-    if (!value) return null;
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
-}
-
 export default function PostAdvancedSelector({ value, tags, categories, onChange }: PostAdvancedSelectorProps) {
     const t = useTranslations("admin");
     const tPost = useTranslations("post");
+    const locale = useLocale();
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
     const [quickQuery, setQuickQuery] = useState("");
     const [debouncedQuickQuery, setDebouncedQuickQuery] = useState("");
@@ -312,7 +309,10 @@ export default function PostAdvancedSelector({ value, tags, categories, onChange
                                                 <span>{tPost(POST_LEVEL_LABEL_KEYS[post.level])}</span>
                                                 <span>{tPost("readingMinutes", { count: post.reading_time })}</span>
                                                 {post.series_id && <span>{`${t("typeSeries")} #${post.series_order}`}</span>}
-                                                {formatDate(post.updated_at ?? post.created_at) && <span>{formatDate(post.updated_at ?? post.created_at)}</span>}
+                                                {(() => {
+                                                    const rawDate = post.updated_at ?? post.created_at;
+                                                    return rawDate ? <span>{formatLocalizedDate(rawDate, locale)}</span> : null;
+                                                })()}
                                                 {post.tags?.map((postTag) => <span key={postTag.id}>#{postTag.name}</span>)}
                                             </div>
                                         </button>

@@ -1,18 +1,9 @@
+import { slugify } from "@/lib/slug";
 import { CHAR_LIMITS, type AdminCategory, type AdminTag } from "@/types/admin";
 import { POST_LEVELS, type PostCategory, type PostLevel } from "@/types/database";
 
 export function slugifyText(input: string): string {
-    const base = input
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/đ/g, "d")
-        .replace(/[^a-z0-9\s-]/g, "")
-        .trim()
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "");
-    return base || "untitled-post";
+    return slugify(input) || "untitled-post";
 }
 
 export interface ParsedMdxDraft {
@@ -160,19 +151,31 @@ function extractFirstParagraph(markdown: string): string | null {
     return text || null;
 }
 
+function buildBoundedSlug(base: string, suffix: string): string {
+    const maxBaseLen = Math.max(1, CHAR_LIMITS.slug - suffix.length);
+    const sliced = base.slice(0, maxBaseLen).replace(/-+$/g, "") || "post";
+    return `${sliced}${suffix}`;
+}
+
 function ensureUniqueSlug(baseSlug: string, existingSlugs: string[] = []): string {
-    const cleanBase = slugifyText(baseSlug).slice(0, CHAR_LIMITS.slug).replace(/-+$/g, "");
+    const cleanBase = slugifyText(baseSlug).slice(0, CHAR_LIMITS.slug).replace(/-+$/g, "") || "untitled-post";
     const slugSet = new Set(existingSlugs.map((s) => s.toLowerCase()));
     if (!slugSet.has(cleanBase)) return cleanBase;
 
-    const draftCandidate = `${cleanBase}-draft`;
+    const draftCandidate = buildBoundedSlug(cleanBase, "-draft");
     if (!slugSet.has(draftCandidate)) return draftCandidate;
 
     let counter = 2;
-    while (slugSet.has(`${cleanBase}-${counter}`)) {
+    while (slugSet.has(buildBoundedSlug(cleanBase, `-${counter}`))) {
         counter += 1;
     }
-    return `${cleanBase}-${counter}`;
+    return buildBoundedSlug(cleanBase, `-${counter}`);
+}
+
+function buildBoundedTitle(base: string, suffix: string): string {
+    const maxBaseLen = Math.max(1, CHAR_LIMITS.title - suffix.length);
+    const sliced = base.slice(0, maxBaseLen).trimEnd();
+    return `${sliced}${suffix}`;
 }
 
 function ensureUniqueTitle(baseTitle: string, existingTitles: string[] = []): string {
@@ -180,14 +183,14 @@ function ensureUniqueTitle(baseTitle: string, existingTitles: string[] = []): st
     const titleSet = new Set(existingTitles.map((t) => t.toLowerCase()));
     if (!titleSet.has(trimmed.toLowerCase())) return trimmed;
 
-    const draftCandidate = `${trimmed} (Draft)`.slice(0, CHAR_LIMITS.title);
+    const draftCandidate = buildBoundedTitle(trimmed, " (Draft)");
     if (!titleSet.has(draftCandidate.toLowerCase())) return draftCandidate;
 
     let counter = 2;
-    while (titleSet.has(`${trimmed} (${counter})`.toLowerCase())) {
+    while (titleSet.has(buildBoundedTitle(trimmed, ` (${counter})`).toLowerCase())) {
         counter += 1;
     }
-    return `${trimmed} (${counter})`.slice(0, CHAR_LIMITS.title);
+    return buildBoundedTitle(trimmed, ` (${counter})`);
 }
 
 export function parseMdxFileContent(

@@ -1,7 +1,6 @@
 'use client';
 
 import { type ElementType, useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { gsap } from 'gsap';
 
 interface TextTypeProps {
   className?: string;
@@ -36,8 +35,8 @@ const TextType = ({
   showCursor = true,
   hideCursorWhileTyping = false,
   cursorCharacter = '|',
-  cursorClassName = '',
   cursorBlinkDuration = 0.5,
+  cursorClassName = '',
   textColors = [],
   variableSpeed,
   onSentenceComplete,
@@ -45,15 +44,31 @@ const TextType = ({
   reverseMode = false,
   ...props
 }: TextTypeProps & React.HTMLAttributes<HTMLElement>) => {
+  const textArray = useMemo(() => (Array.isArray(text) ? text : [text]), [text]);
   const [displayedText, setDisplayedText] = useState('');
   const [currentCharIndex, setCurrentCharIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
   const [currentTextIndex, setCurrentTextIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(!startOnVisible);
-  const cursorRef = useRef<HTMLSpanElement>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const containerRef = useRef<HTMLElement>(null);
 
-  const textArray = useMemo(() => (Array.isArray(text) ? text : [text]), [text]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const handleChange = () => setPrefersReducedMotion(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  // Reset typing animation cleanly when source text changes (e.g. locale switch)
+  useEffect(() => {
+    setDisplayedText('');
+    setCurrentCharIndex(0);
+    setIsDeleting(false);
+    setCurrentTextIndex(0);
+  }, [text]);
 
   const getRandomSpeed = useCallback(() => {
     if (!variableSpeed) return typingSpeed;
@@ -85,23 +100,7 @@ const TextType = ({
   }, [startOnVisible]);
 
   useEffect(() => {
-    if (showCursor && cursorRef.current) {
-      gsap.set(cursorRef.current, { opacity: 1 });
-      const tween = gsap.to(cursorRef.current, {
-        opacity: 0,
-        duration: cursorBlinkDuration,
-        repeat: -1,
-        yoyo: true,
-        ease: 'power2.inOut',
-      });
-      return () => {
-        tween.kill();
-      };
-    }
-  }, [showCursor, cursorBlinkDuration]);
-
-  useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible || prefersReducedMotion) return;
 
     let timeout: ReturnType<typeof setTimeout>;
 
@@ -164,14 +163,18 @@ const TextType = ({
     loop,
     initialDelay,
     isVisible,
+    prefersReducedMotion,
     reverseMode,
     variableSpeed,
     onSentenceComplete,
     getRandomSpeed
   ]);
 
+  const currentSentence = textArray[currentTextIndex] || '';
+  const shownText = prefersReducedMotion ? currentSentence : displayedText;
   const shouldHideCursor =
-    hideCursorWhileTyping && (currentCharIndex < (textArray[currentTextIndex]?.length ?? 0) || isDeleting);
+    prefersReducedMotion ||
+    (hideCursorWhileTyping && (currentCharIndex < currentSentence.length || isDeleting));
 
   const Tag = Component as 'div';
 
@@ -181,13 +184,23 @@ const TextType = ({
       className={`inline-block whitespace-pre-wrap tracking-tight ${className}`}
       {...props}
     >
-      <span className="inline" style={{ color: getCurrentTextColor() || 'inherit' }}>
-        {displayedText}
+      {!loop && textArray.length === 1 && !prefersReducedMotion && (
+        <span className="sr-only">{currentSentence}</span>
+      )}
+      <span
+        aria-hidden={!loop && textArray.length === 1 && !prefersReducedMotion ? true : undefined}
+        className="inline"
+        style={{ color: getCurrentTextColor() || 'inherit' }}
+      >
+        {shownText}
       </span>
       {showCursor && (
         <span
-          ref={cursorRef}
-          className={`ml-1 inline-block opacity-100 ${shouldHideCursor ? 'hidden' : ''} ${cursorClassName}`}
+          aria-hidden="true"
+          style={{
+            animation: `cursor-blink ${Math.max(0.2, cursorBlinkDuration * 2)}s ease-in-out infinite`,
+          }}
+          className={`ml-1 inline-block ${shouldHideCursor ? 'hidden' : ''} ${cursorClassName}`}
         >
           {cursorCharacter}
         </span>

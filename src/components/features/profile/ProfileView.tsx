@@ -1,27 +1,32 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
+import { useMounted } from "@/hooks";
 import ProfileReadme from "@/components/features/profile/ProfileReadme";
 import ProfileCard from "@/components/ui/ProfileCard";
 
 const GradientWaves = dynamic(() => import("@/components/ui/GradientWaves"), { ssr: false });
 
 interface ProfileViewProps {
-    markdown: string;
+    readmeHtml: string;
 }
 
-export default function ProfileView({ markdown }: ProfileViewProps) {
+export default function ProfileView({ readmeHtml }: ProfileViewProps) {
     const t = useTranslations("profile");
+    const { resolvedTheme } = useTheme();
+    const mounted = useMounted();
+    const isLight = mounted && resolvedTheme === "light";
 
     return (
-        <div className="relative min-h-screen w-full overflow-x-hidden">
+        <div className="relative min-h-screen w-full overflow-x-clip">
             {/* 3D GradientWaves Interactive Canvas Background */}
             <div className="pointer-events-none fixed inset-0 -z-10 h-full w-full overflow-hidden">
                 <GradientWaves
-                    horizonColor="#180d2e"
-                    waveColor="#6d28d9"
-                    crestColor="#f59e0b"
+                    horizonColor={isLight ? "#fff7ed" : "#180d2e"}
+                    waveColor={isLight ? "#fb923c" : "#6d28d9"}
+                    crestColor={isLight ? "#ea580c" : "#f59e0b"}
                     speed={0.35}
                     amplitude={2.2}
                     waveScale={0.55}
@@ -33,8 +38,8 @@ export default function ProfileView({ markdown }: ProfileViewProps) {
                     height={5.0}
                     fogDepth={18}
                     detail="medium"
-                    brightness={1.1}
-                    opacity={0.85}
+                    brightness={isLight ? 1.15 : 1.1}
+                    opacity={isLight ? 0.45 : 0.85}
                     mouseInteraction={true}
                     parallaxStrength={0.4}
                     grain={true}
@@ -58,7 +63,7 @@ export default function ProfileView({ markdown }: ProfileViewProps) {
                             showUserInfo={true}
                             enableTilt={true}
                             enableMobileTilt={false}
-                            onContactClick={() => window.open("https://github.com/helios-ryuu", "_blank")}
+                            onContactClick={() => window.open("https://github.com/helios-ryuu", "_blank", "noopener,noreferrer")}
                             behindGlowEnabled={true}
                             innerGradient="linear-gradient(145deg,#60496e8c 0%,#71C4FF44 100%)"
                         />
@@ -66,7 +71,7 @@ export default function ProfileView({ markdown }: ProfileViewProps) {
 
                     {/* Right Column: GitHub Profile README */}
                     <div className="lg:col-span-7 xl:col-span-8">
-                        <ProfileReadme markdown={markdown} />
+                        <ProfileReadme htmlContent={readmeHtml} />
                     </div>
                 </div>
             </div>

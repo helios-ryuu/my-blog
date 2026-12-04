@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Download, Copy, X, Check, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toBlob } from "html-to-image";
@@ -10,6 +11,7 @@ import { useTranslations } from "next-intl";
 import TagList from "@/components/ui/TagList";
 import { useToast } from "@/components/ui/Toast";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { slugify } from "@/lib/slug";
 import StatColumns from "../card/PostStatColumns";
 import PostCategoryBadge from "../card/PostCategoryBadge";
 import PostLevelBadge from "../card/PostLevelBadge";
@@ -202,42 +204,46 @@ async function hasVisibleImageContent(blob: Blob, imageRegion: DOMRect, elementR
         return false;
     }
 
-    const canvas = document.createElement("canvas");
-    canvas.width = canvasSize.width;
-    canvas.height = canvasSize.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return true; // can't validate, don't block on it
-    ctx.drawImage(bitmap, 0, 0);
+    try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvasSize.width;
+        canvas.height = canvasSize.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return true; // can't validate, don't block on it
+        ctx.drawImage(bitmap, 0, 0);
 
-    const scaleX = canvasSize.width / elementRegion.width;
-    const scaleY = canvasSize.height / elementRegion.height;
+        const scaleX = canvasSize.width / elementRegion.width;
+        const scaleY = canvasSize.height / elementRegion.height;
 
-    const samplePoints: Array<[number, number]> = [
-        [0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.2, 0.7], [0.8, 0.7],
-    ];
+        const samplePoints: Array<[number, number]> = [
+            [0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.2, 0.7], [0.8, 0.7],
+        ];
 
-    let identicalNeighborCount = 0;
-    let previous: Uint8ClampedArray | null = null;
+        let identicalNeighborCount = 0;
+        let previous: Uint8ClampedArray | null = null;
 
-    for (const [fx, fy] of samplePoints) {
-        const x = Math.min(
-            canvasSize.width - 1,
-            Math.max(0, Math.round((imageRegion.left - elementRegion.left + imageRegion.width * fx) * scaleX)),
-        );
-        const y = Math.min(
-            canvasSize.height - 1,
-            Math.max(0, Math.round((imageRegion.top - elementRegion.top + imageRegion.height * fy) * scaleY)),
-        );
+        for (const [fx, fy] of samplePoints) {
+            const x = Math.min(
+                canvasSize.width - 1,
+                Math.max(0, Math.round((imageRegion.left - elementRegion.left + imageRegion.width * fx) * scaleX)),
+            );
+            const y = Math.min(
+                canvasSize.height - 1,
+                Math.max(0, Math.round((imageRegion.top - elementRegion.top + imageRegion.height * fy) * scaleY)),
+            );
 
-        const pixel = ctx.getImageData(x, y, 1, 1).data;
-        if (previous && pixel[0] === previous[0] && pixel[1] === previous[1] && pixel[2] === previous[2]) {
-            identicalNeighborCount += 1;
+            const pixel = ctx.getImageData(x, y, 1, 1).data;
+            if (previous && pixel[0] === previous[0] && pixel[1] === previous[1] && pixel[2] === previous[2]) {
+                identicalNeighborCount += 1;
+            }
+            previous = pixel;
         }
-        previous = pixel;
-    }
 
-    // A real photo will virtually never produce 4+ identical consecutive samples.
-    return identicalNeighborCount < 4;
+        // A real photo will virtually never produce 4+ identical consecutive samples.
+        return identicalNeighborCount < 4;
+    } finally {
+        bitmap.close();
+    }
 }
 
 async function createShareBlob(element: HTMLElement): Promise<Blob> {
@@ -298,6 +304,7 @@ export default function ShareQRPopup({
     const [downloading, setDownloading] = useState(false);
     const [embeddedImageUrl, setEmbeddedImageUrl] = useState<string | null>(null);
     const [blurredBackgroundUrl, setBlurredBackgroundUrl] = useState<string | null>(null);
+    const [blurReady, setBlurReady] = useState(false);
     const [preparedBlob, setPreparedBlob] = useState<Blob | null>(null);
     const [captureStatus, setCaptureStatus] = useState<CaptureStatus>("preparing");
     const { showToast } = useToast();
@@ -315,6 +322,7 @@ export default function ShareQRPopup({
         setPreparedBlob(null);
         setEmbeddedImageUrl(null);
         setBlurredBackgroundUrl(null);
+        setBlurReady(false);
         setCaptureStatus("preparing");
 
         if (!captureImageUrl) {
@@ -351,6 +359,8 @@ export default function ShareQRPopup({
             console.error("Failed to pre-render blurred background:", error);
             // Non-fatal: fall back to no background layer rather than blocking export.
             setBlurredBackgroundUrl(null);
+        }).finally(() => {
+            if (!cancelled) setBlurReady(true);
         });
 
         return () => {
@@ -361,9 +371,8 @@ export default function ShareQRPopup({
     // Step 3: capture the card once all image layers (including the pre-blurred one)
     // are settled.
     useEffect(() => {
-        // Wait for both the source image and its pre-blurred background to be ready
-        // before capturing, so no image layer is still swapping in mid-capture.
-        if (image && (!embeddedImageUrl || blurredBackgroundUrl === null)) return;
+        // Wait for both the source image and blur step (including fallback) to settle.
+        if (image && (!embeddedImageUrl || !blurReady)) return;
 
         const card = cardRef.current;
         if (!card) return;
@@ -385,7 +394,7 @@ export default function ShareQRPopup({
         return () => {
             cancelled = true;
         };
-    }, [embeddedImageUrl, blurredBackgroundUrl, image, postUrl, showToast, t]);
+    }, [embeddedImageUrl, blurReady, image, postUrl, showToast, t]);
 
     useEffect(() => {
         if (captureStatus === "ready" && !toastShownRef.current) {
@@ -398,7 +407,7 @@ export default function ShareQRPopup({
         if (!preparedBlob || captureStatus !== "ready" || downloading) return;
         setDownloading(true);
         try {
-            const fileName = `${title.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-share.png`;
+            const fileName = `${slugify(title) || "post"}-share.png`;
             const file = new File([preparedBlob], fileName, { type: "image/png" });
             const canShareFile = isIosDevice()
                 && typeof navigator.share === "function"
@@ -438,15 +447,20 @@ export default function ShareQRPopup({
         }
     };
 
-    return (
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
         <div
-            className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
             onClick={onClose}
-            onTouchMove={onClose}
         >
             {/* Action Buttons */}
-            <div className="absolute top-4 right-4 flex gap-2">
+            <div className="absolute top-4 right-4 z-10 flex gap-2">
                 <button
+                    type="button"
                     onClick={(e) => {
                         e.stopPropagation();
                         handleDownload();
@@ -454,12 +468,14 @@ export default function ShareQRPopup({
                     disabled={captureStatus !== "ready" || !preparedBlob || downloading}
                     className="p-3 rounded-full bg-background/90 border border-(--border-color) hover:bg-accent/40 hover:border-accent cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     title={t("downloadImage")}
+                    aria-label={t("downloadImage")}
                 >
                     {captureStatus === "preparing"
                         ? <Loader2 className="h-5 w-5 animate-spin" strokeWidth={3} />
                         : <Download className="h-5 w-5" strokeWidth={3} />}
                 </button>
                 <button
+                    type="button"
                     onClick={(e) => {
                         e.stopPropagation();
                         handleCopyToClipboard();
@@ -467,6 +483,7 @@ export default function ShareQRPopup({
                     disabled={captureStatus !== "ready" || !preparedBlob}
                     className="hidden sm:block p-3 rounded-full bg-background/90 border border-(--border-color) hover:bg-accent/40 hover:border-accent cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     title={t("copyImage")}
+                    aria-label={t("copyImage")}
                 >
                     {captureStatus === "preparing"
                         ? <Loader2 className="h-5 w-5 animate-spin" strokeWidth={3} />
@@ -475,18 +492,21 @@ export default function ShareQRPopup({
                             : <Copy className="h-5 w-5" strokeWidth={3} />}
                 </button>
                 <button
+                    type="button"
                     onClick={(e) => {
                         e.stopPropagation();
                         onClose();
                     }}
                     className="p-3 rounded-full bg-background/90 border border-(--border-color) hover:bg-red-500/40 hover:border-red-500 cursor-pointer transition-colors"
                     title={tCommon("close")}
+                    aria-label={tCommon("close")}
                 >
                     <X className="w-5 h-5" strokeWidth={3} />
                 </button>
             </div>
 
             {/* Card Preview */}
+            <div className="max-h-[90vh] overflow-y-auto rounded-xl">
             <div
                 ref={cardRef}
                 key={postUrl}
@@ -591,6 +611,8 @@ export default function ShareQRPopup({
                 )}
 
             </div>
-        </div>
+            </div>
+        </div>,
+        document.body,
     );
 }

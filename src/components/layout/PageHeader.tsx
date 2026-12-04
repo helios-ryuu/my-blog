@@ -51,7 +51,7 @@ export default function PageHeader({
                         <TextType
                             as="span"
                             text={title}
-                            loop={true}
+                            loop={false}
                             typingSpeed={40}
                             deletingSpeed={25}
                             pauseDuration={3000}

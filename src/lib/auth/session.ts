@@ -16,19 +16,19 @@ function getSecret(): string {
     return "helios-blog-development-secret";
 }
 
-function base64UrlEncode(input: string): string {
-    if (typeof Buffer !== "undefined") {
-        return Buffer.from(input).toString("base64url");
-    }
-    return btoa(input).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
 function base64UrlEncodeBytes(input: Uint8Array): string {
     if (typeof Buffer !== "undefined") {
         return Buffer.from(input).toString("base64url");
     }
-    const binary = Array.from(input).map((b) => String.fromCharCode(b)).join("");
+    let binary = "";
+    for (let i = 0; i < input.length; i += 1) {
+        binary += String.fromCharCode(input[i]);
+    }
     return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlEncode(input: string): string {
+    return base64UrlEncodeBytes(new TextEncoder().encode(input));
 }
 
 function base64UrlDecode(input: string): string {
@@ -36,7 +36,12 @@ function base64UrlDecode(input: string): string {
         return Buffer.from(input, "base64url").toString("utf8");
     }
     const padded = input + "=".repeat((4 - (input.length % 4)) % 4);
-    return atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+    const binary = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
 }
 
 async function hmac(message: string): Promise<string> {
@@ -51,7 +56,7 @@ async function hmac(message: string): Promise<string> {
     return base64UrlEncodeBytes(new Uint8Array(signature));
 }
 
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
     if (a.length !== b.length) return false;
     let diff = 0;
     for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);

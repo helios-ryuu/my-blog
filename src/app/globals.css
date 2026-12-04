@@ -86,9 +86,9 @@
   --background-hover: #f4f4f5;
   --foreground: #27272a;
 
-  /* Accent Cam: Tone cam tươi giàu độ bão hòa, pha với cam đậm #ea580c thay vì đen để không bị xỉn */
-  --accent: color-mix(in srgb, var(--site-accent, #ea580c) 75%, #ea580c);
-  --accent-hover: color-mix(in srgb, var(--site-accent, #ea580c) 50%, #c2410c);
+  /* Accent Light: Làm tối nhẹ trong không gian oklab để giữ sắc độ cam/custom và đạt độ tương phản tốt trên nền trắng */
+  --accent: color-mix(in oklab, var(--site-accent, #ea580c) 85%, #000000);
+  --accent-hover: color-mix(in oklab, var(--site-accent, #ea580c) 72%, #000000);
 
   --border-color: #e4e4e7;
   --border-color-hover: #d4d4d8;
@@ -202,35 +202,6 @@ body {
   transition: background-color 0.25s ease-out, color 0.25s ease-out;
 }
 
-/* Global transitions for theme switching:
- * - Non-inherited properties (background-color, border-color) transition on all elements (*, ::before, ::after).
- * - Inherited `color` ONLY transitions on elements that explicitly set their own color
- *   (html, body, links, controls, [class*="text-"], [style*="color"]), preventing
- *   multi-level `color: inherit` cascade lag (which caused white-on-white / black-on-black flash in deep MDX trees).
- */
-*,
-*::before,
-*::after {
-  transition-property: background-color, border-color, outline-color, fill, stroke;
-  transition-duration: 0.25s;
-  transition-timing-function: ease-out;
-}
-
-html,
-body,
-a,
-button,
-input,
-select,
-textarea,
-[class*="text-"],
-[style*="color"],
-.alert-box {
-  transition-property: color, background-color, border-color, outline-color, fill, stroke;
-  transition-duration: 0.25s;
-  transition-timing-function: ease-out;
-}
-
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -256,23 +227,17 @@ textarea,
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-/* Smooth arrow animation */
-.arrow-animate {
-  transition: none !important;
+@keyframes cursor-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
 }
 
-.group:hover .arrow-animate {
-  animation: arrow-move 0.3s ease-out forwards;
-}
-
-@keyframes arrow-move {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(0.5rem);
-  }
+.animate-cursor-blink {
+  animation: cursor-blink 1s step-end infinite;
 }
 
 @keyframes slide-in {
@@ -323,8 +288,36 @@ textarea,
     border-color: var(--border-color);
   }
 
+  *,
+  *::before,
+  *::after {
+    transition-property: background-color, border-color, outline-color, fill, stroke;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
+  }
+
+  html,
+  body,
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [class*="text-"],
+  [style*="color"],
+  .alert-box {
+    transition-property: color, background-color, border-color, outline-color, fill, stroke;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
+  }
+
   * {
     @apply outline-ring/50;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   body {
@@ -371,7 +364,6 @@ textarea,
     cursor: pointer;
     user-select: none;
     color: var(--foreground);
-    outline: none;
     transition: color 0.25s ease-out;
     list-style-position: inside;
   }
@@ -430,4 +422,15 @@ textarea,
 .no-scrollbar {
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;  /* Firefox */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

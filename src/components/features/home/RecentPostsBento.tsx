@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Clock, Calendar, ArrowUpRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { MagicBentoContainer, BentoParticleCard } from "@/components/ui/MagicBento";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { shouldBypassImageOptimization } from "@/lib/images";
 import type { PostMeta } from "@/types/post";
 
@@ -13,7 +14,19 @@ interface RecentPostsBentoProps {
   emptyMessage: string;
 }
 
+function hexToRgbTriplet(hex: string, fallback = "251, 146, 60"): string {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return fallback;
+  const int = parseInt(match[1], 16);
+  return `${(int >> 16) & 255}, ${(int >> 8) & 255}, ${int & 255}`;
+}
+
 export default function RecentPostsBento({ posts, emptyMessage }: RecentPostsBentoProps) {
+  const t = useTranslations("home");
+  const tPost = useTranslations("post");
+  const { accentColor } = useSiteSettings();
+  const glowColor = hexToRgbTriplet(accentColor);
+
   if (!posts || posts.length === 0) {
     return (
       <div className="rounded-[12px] border border-dashed border-(--border-color) bg-background/60 px-5 py-16 text-center text-sm text-foreground/55">
@@ -22,10 +35,10 @@ export default function RecentPostsBento({ posts, emptyMessage }: RecentPostsBen
     );
   }
 
-  const [leadPost, ...morePosts] = posts.slice(0, 4);
+  const [leadPost, ...morePosts] = posts.slice(0, 5);
 
   return (
-    <MagicBentoContainer glowColor="132, 0, 255" enableSpotlight>
+    <MagicBentoContainer glowColor={glowColor} enableSpotlight>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Lead Prominent Bento Card */}
         {leadPost && (
@@ -90,11 +103,11 @@ export default function RecentPostsBento({ posts, emptyMessage }: RecentPostsBen
                 {leadPost.readingTime ? (
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-accent" />
-                    {leadPost.readingTime} min
+                    {tPost("readingMinutes", { count: leadPost.readingTime })}
                   </span>
                 ) : <span />}
                 <span className="inline-flex items-center gap-1 font-medium text-accent opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">
-                  <span>Đọc tiếp</span>
+                  <span>{t("readMore")}</span>
                   <ArrowUpRight className="h-4 w-4" />
                 </span>
               </div>
@@ -146,9 +159,9 @@ export default function RecentPostsBento({ posts, emptyMessage }: RecentPostsBen
                 )}
 
                 {/* Title & Description */}
-                <h4 className="text-sm sm:text-base font-semibold leading-snug text-foreground group-hover:text-accent transition-colors line-clamp-2">
+                <h3 className="text-sm sm:text-base font-semibold leading-snug text-foreground group-hover:text-accent transition-colors line-clamp-2">
                   {post.title}
-                </h4>
+                </h3>
                 {post.description && (
                   <p className="mt-1.5 text-xs leading-relaxed text-foreground/60 line-clamp-2">
                     {post.description}
@@ -161,7 +174,7 @@ export default function RecentPostsBento({ posts, emptyMessage }: RecentPostsBen
                 {post.readingTime ? (
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3 text-accent" />
-                    {post.readingTime} min
+                    {tPost("readingMinutes", { count: post.readingTime })}
                   </span>
                 ) : <span />}
                 <ArrowUpRight className="h-3.5 w-3.5 text-accent opacity-0 group-hover:opacity-100 transition-opacity" />

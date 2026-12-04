@@ -17,7 +17,7 @@ import {
     updateSeries,
 } from "@/lib/series-db";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
     try {

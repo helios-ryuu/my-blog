@@ -3,9 +3,9 @@
 import React, { useEffect, useRef } from 'react';
 import { Renderer, Program, Mesh, Triangle } from 'ogl';
 
-export type FanMode = 'center' | 'left' | 'right' | 'parallel';
+type FanMode = 'center' | 'left' | 'right' | 'parallel';
 
-export interface WebThreadsProps {
+interface WebThreadsProps {
   color1?: string;
   color2?: string;
   color3?: string;

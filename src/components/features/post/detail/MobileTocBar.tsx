@@ -4,42 +4,24 @@ import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { Menu, X, Slash, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-
-interface TocItem {
-    id: string;
-    text: string;
-    level: number;
-}
+import { extractTocHeadings, type TocItem } from "@/lib/toc";
 
 interface MobileTocBarProps {
     title: string;
-    content: string;
+    headings?: TocItem[];
+    content?: string;
 }
 
-export default function MobileTocBar({ title, content }: MobileTocBarProps) {
+export default function MobileTocBar({ title, headings: precomputedHeadings, content = "" }: MobileTocBarProps) {
     const t = useTranslations("post");
     const [isOpen, setIsOpen] = useState(false);
     const [activeId, setActiveId] = useState<string>("");
     const isClickNavigating = useRef(false);
 
-    // Extract headings from markdown content using useMemo (no setState in effect)
-    const headings = useMemo(() => {
-        const headingRegex = /^(#{2,3})\s+(.+)$/gm;
-        const matches: TocItem[] = [];
-        let match;
-
-        while ((match = headingRegex.exec(content)) !== null) {
-            const level = match[1].length;
-            const text = match[2].trim();
-            const id = text
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")
-                .replace(/(^-|-$)/g, "");
-
-            matches.push({ id, text, level });
-        }
-        return matches;
-    }, [content]);
+    const headings = useMemo(
+        () => precomputedHeadings ?? extractTocHeadings(content),
+        [precomputedHeadings, content],
+    );
 
     useEffect(() => {
         const observer = new IntersectionObserver(
@@ -81,26 +63,40 @@ export default function MobileTocBar({ title, content }: MobileTocBarProps) {
 
     // Title will be truncated by CSS on mobile only
 
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setIsOpen(false);
+        };
+        window.addEventListener("keydown", handleEscape);
+        return () => window.removeEventListener("keydown", handleEscape);
+    }, [isOpen]);
+
     return (
-        <div className="z-40 bg-background border-b border-(--border-color)">
+        <div className="relative z-40 bg-background border-b border-(--border-color)">
             {/* Bar */}
             <div className="flex h-10 items-center md:px-2 px-3 gap-2">
-                {/* TOC Button - Mobile only */}
-                <button
-                    type="button"
-                    onClick={() => setIsOpen(!isOpen)}
-                    onTouchStart={(e) => e.stopPropagation()}
-                    className="relative z-50 flex h-7 w-7 items-center justify-center rounded hover:bg-background-hover shrink-0"
-                >
-                    {isOpen ? <X strokeWidth={2.5} className="w-4 h-4" /> : <Menu strokeWidth={2.5} className="w-4 h-4 text-(--foreground-dim)" />}
-                </button>
+                {/* TOC Button - Mobile only when headings exist */}
+                {headings.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setIsOpen((prev) => !prev)}
+                        onTouchStart={(e) => e.stopPropagation()}
+                        aria-label={t("onThisPage")}
+                        aria-expanded={isOpen}
+                        className="relative z-50 flex h-8 w-8 items-center justify-center rounded hover:bg-background-hover shrink-0 cursor-pointer"
+                    >
+                        {isOpen ? <X strokeWidth={2.5} className="w-4 h-4" /> : <Menu strokeWidth={2.5} className="w-4 h-4 text-(--foreground-dim)" />}
+                    </button>
+                )}
 
                 {/* Breadcrumb - All screens */}
                 <div className="flex items-center gap-1.5 text-sm md:text-xs overflow-hidden leading-none text-foreground/50">
                     <Link
                         href="/post"
-                        className="flex items-center justify-center rounded-sm w-6 h-6 hover:bg-foreground/10 hover:text-foreground transition-colors shrink-0"
+                        className="flex items-center justify-center rounded-sm w-7 h-7 hover:bg-foreground/10 hover:text-foreground transition-colors shrink-0"
                         title={t("backToPosts")}
+                        aria-label={t("backToPosts")}
                     >
                         <ChevronLeft className="w-4 h-4" strokeWidth={3} />
                     </Link>
@@ -113,20 +109,21 @@ export default function MobileTocBar({ title, content }: MobileTocBarProps) {
             </div>
 
             {/* Dropdown TOC */}
-            {isOpen && (
+            {isOpen && headings.length > 0 && (
                 <>
-                    {/* Dim overlay */}
+                    {/* Backdrop overlay */}
                     <div
-                        className="absolute top-0 left-0 w-screen h-screen z-40"
+                        className="fixed inset-0 z-40"
+                        onClick={() => setIsOpen(false)}
                         onTouchStart={() => setIsOpen(false)}
                     />
 
                     {/* TOC Panel */}
-                    <div className="absolute left-0 right-0 bg-background border-b border-(--border-color) z-50 max-h-[60vh] overflow-y-auto">
-                        <nav className="p-4">
-                            <h4 className="text-sm font-semibold text-foreground/70 mb-3 uppercase tracking-wider">
+                    <div className="absolute left-0 right-0 top-full bg-background border-b border-(--border-color) z-50 max-h-[60vh] overflow-y-auto shadow-lg">
+                        <nav aria-label={t("onThisPage")} className="p-4">
+                            <h2 className="text-sm font-semibold text-foreground/70 mb-3 uppercase tracking-wider">
                                 {t("onThisPage")}
-                            </h4>
+                            </h2>
                             <ul className="space-y-1">
                                 {headings.map(({ id, text, level }) => (
                                     <li key={id}>
