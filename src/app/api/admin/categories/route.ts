@@ -3,7 +3,7 @@ import { apiSuccess, handleRouteError, HttpError, revalidateCategories } from "@
 import { createCategory, getCategoryByName, getCategoryBySlug, listCategoriesWithPostCounts } from "@/lib/categories-db";
 import { parseCategoryCreateInput } from "@/lib/content-validation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 
 export async function GET() {
     try {

@@ -16,22 +16,33 @@ export interface SeriesListOptions {
     q?: string;
 }
 
+const MAX_PG_BIGINT = "9223372036854775807";
+
+function escapePostgrestFilter(value: string): string {
+    return value.replace(/[%_*?,()\"\\]/g, " ").trim();
+}
+
+function isPostgresBigInt(value: string): boolean {
+    if (!/^[1-9]\d{0,18}$/.test(value)) return false;
+    return value.length < 19 || value <= MAX_PG_BIGINT;
+}
+
 export async function listSeriesWithPostCounts(
     supabase: SupabaseClient,
     options: SeriesListOptions = {},
 ): Promise<{ items: AdminSeries[]; total: number; page: number; pageSize: number }> {
-    const page = Math.max(1, options.page ?? 1);
-    const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 20));
+    const page = Number.isFinite(options.page) ? Math.max(1, Math.trunc(options.page!)) : 1;
+    const pageSize = Number.isFinite(options.pageSize) ? Math.min(500, Math.max(1, Math.trunc(options.pageSize!))) : 20;
     const from = (page - 1) * pageSize;
     let query = supabase
         .from("series")
         .select(`${SERIES_FIELDS}, post(count)`, { count: "exact" })
         .order("name");
 
-    const q = options.q?.replace(/[%,()\"]/g, " ").trim();
+    const q = options.q ? escapePostgrestFilter(options.q) : "";
     if (q) {
         const filters = [`name.ilike.%${q}%`, `slug.ilike.%${q}%`];
-        if (/^\d+$/.test(q)) filters.push(`id.eq.${q}`);
+        if (isPostgresBigInt(q)) filters.push(`id.eq.${q}`);
         query = query.or(filters.join(","));
     }
 

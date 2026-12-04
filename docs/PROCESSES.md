@@ -1,194 +1,120 @@
-# Processes v3.1
+# Quy trình Vận hành & Phát hành (v3.3)
 
-## Khởi tạo
+Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và luồng phát hành mã nguồn của **Helios Space**.
 
-1. Tạo Supabase project mới.
-2. Chạy `supabase/schema.sql` trong SQL Editor.
-3. Tạo Cloudflare R2 API token có quyền Object Read & Write cho bucket `my-blog`.
-4. Tạo `.env` từ `.env.example`.
-5. Cấu hình Supabase keys, R2 credentials, admin credential và session secret.
-6. Chạy dev server:
-   - **Bằng Podman (Khuyên dùng)**: `podman compose up -d`
-   - **Hoặc Local**: `pnpm dev`
+---
 
-## Đăng nhập admin
+## 1. Khởi tạo môi trường
 
-1. Admin mở `/auth`.
-2. Server xác nhận đúng một nguồn mật khẩu được cấu hình: plaintext hoặc SHA-256 hash 64 ký tự hex.
-3. API so sánh username và SHA-256 của mật khẩu theo thời gian cố định.
-4. Server ký session bằng HMAC-SHA256.
-5. Cookie HTTP-only được dùng để bảo vệ trang và API quản trị.
+1. Tạo project **Supabase** và chạy toàn bộ `supabase/schema.sql` trong SQL Editor.
+2. Tạo bucket **Cloudflare R2** và API Token có quyền Object Read & Write cho bucket đó.
+3. Sao chép `.env.example` thành `.env`, điền đầy đủ khóa Supabase (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`), R2, tài khoản Admin và `SESSION_SECRET`.
+4. Khởi chạy môi trường local bằng **Podman Compose** (tự cô lập `pnpm_store`, `node_modules`, `.next` và bật sẵn hot reload): `podman compose up -d --build` (lần đầu hoặc sau khi đổi `Dockerfile`), sau đó dùng `podman compose up -d`.
 
-Production nên chỉ dùng `ADMIN_PASSWORD_HASH`. Sau khi đặt lại env trên Vercel, xóa `ADMIN_PASSWORD` và redeploy để deployment mới nhận credential.
+---
 
-## Viết, Upload (.mdx) và Xuất bản
+## 2. Xác thực & Bảo mật Admin
 
-1. Admin mở `/admin` trong nhóm **Bài viết & Bản nháp**:
-   - **Tạo bài viết mới**: mở `/admin/posts/new`.
-   - **Upload Post (`.mdx`)**: nhấn **Upload file .mdx** để tải lên file `.mdx` hoặc `.md` chuẩn bị sẵn — hệ thống tự động bóc tách YAML Frontmatter (hoặc tự trích xuất từ tiêu đề `# H1` đầu tiên) và lưu thành **Bản nháp (Draft)**. Có thể nhấn **Tải Template** để tải file mẫu `post-template.mdx` về máy.
-   - **Tìm kiếm, Chỉnh sửa & Xoá bài viết**: tìm bài viết trực tiếp hoặc mở trình chọn nâng cao để chuyển tới `/admin/posts/[id]/edit` hoặc xoá bài viết.
-2. Không gian soạn thảo hoạt động ở chế độ chuyên dụng toàn màn hình độc lập (tự động ẩn Header, NavigationPanel và Banner để tối ưu diện tích làm việc).
-3. **Trên máy tính (Desktop)**: Giao diện hiển thị dạng 2 cột (split-view) song song giữa khung nhập liệu và panel xem trước (Live Preview), có thanh kéo divider điều chỉnh tỷ lệ độ rộng tùy ý.
-4. **Trên di động (Mobile)**: Tự động chuyển đổi giữa tab "Soạn thảo" và "Xem trước" qua nút chuyển đổi nhanh trên header, đảm bảo không gian thao tác không bị bóp nghẹt.
-5. Nhập title, slug, description, category, level, thời gian đọc, kiểu bài, image (tích hợp Cloudflare R2 picker modal), tag và nội dung MDX.
-6. Lưu nháp để tiếp tục chỉnh sửa hoặc bật xuất bản ngay.
-7. Bài được revalidate tức thì trên homepage, danh sách và trang chi tiết.
+1. Mở `/auth` để đăng nhập.
+2. Server chỉ chấp nhận **một** nguồn mật khẩu (`ADMIN_PASSWORD_HASH` ở production hoặc `ADMIN_PASSWORD` ở local dev), so sánh username và SHA-256 theo thời gian cố định (`safeEqual`).
+3. Cơ chế chống dò mật khẩu giới hạn tối đa **5 lần thất bại trong 15 phút** cho mỗi địa chỉ IP; vượt ngưỡng sẽ trả `429 Too Many Requests` kèm header `Retry-After`.
+4. Phiên hợp lệ được ký bằng HMAC-SHA256 và lưu trong cookie HTTP-only để bảo vệ mọi route `/admin*`, `/faq/admin*` và `/api/admin*`.
 
-## Quản lý Tài liệu Hệ thống (`Docs` - `/docs`)
+---
 
-1. Trang `/docs` được gắn trực tiếp trên thanh điều hướng nổi (Navbar) với biểu tượng quyển sách (`Docs`), hiển thị tài liệu hệ thống và cú pháp Markdown & MDX của Helios Space.
-2. Tại `/admin`, kéo xuống mục **Tài liệu hệ thống (Docs)** và nhấn **Chỉnh sửa tài liệu Docs** (hoặc nhấn nút **Chỉnh sửa Docs** ngay trên trang `/docs` khi đang đăng nhập Admin).
-3. Modal trình soạn thảo **Docs Editor** mở ra với trải nghiệm 2 cột Live Preview giống hệt trình sửa bài viết:
-   - Hỗ trợ chuyển đổi song ngữ `Tiếng Việt` / `English`.
-   - Hỗ trợ thêm/xoá mục tài liệu, chỉnh tiêu đề, mô tả, nội dung MDX, chèn ảnh từ Cloudflare R2 hoặc tải ảnh mới lên ngay tại chỗ.
-   - Có nút **Khôi phục mặc định** để lấy lại tài liệu cú pháp chuẩn bất cứ lúc nào.
-4. Nhấn **Lưu thay đổi**, hệ thống lưu vào `site_settings` (`key = 'docs_config'`) và revalidate `/docs` tức thì.
+## 3. Soạn thảo, Upload (`.mdx`) & Xuất bản bài viết
 
-Category chọn từ danh sách do CMS quản lý. Level chọn cơ bản, trung cấp hoặc nâng cao. Thời gian đọc là số phút do tác giả ước tính thủ công trong khoảng 1–120.
+1. Từ `/admin` (nhóm **Bài viết & Bản nháp**), quản trị viên có 3 lối vào chính:
+   - **Bài viết mới**: Mở `PostEditorModal` (hoặc `/admin/posts/new`).
+   - **Upload Post (`.mdx`)**: Kéo thả hoặc chọn tệp `.mdx` / `.md` chuẩn bị sẵn; hệ thống tự động tách YAML Frontmatter (hoặc tiêu đề `# H1` đầu tiên) và lưu dưới dạng **Bản nháp (Draft)**. Có thể tải tệp mẫu `post-template.mdx` ngay tại modal.
+   - **Tìm kiếm, Chỉnh sửa & Xóa**: Tìm nhanh hoặc lọc nâng cao theo từ khóa, danh mục, mức độ, kiểu bài, trạng thái và thẻ để sửa hoặc xóa. URL `/admin/posts/[id]/edit` hỗ trợ cả `id` số lẫn `slug` của bài nháp.
+2. Trình soạn thảo hỗ trợ 2 cột **Live Preview** trên desktop (kéo giãn tỷ lệ linh hoạt) và chuyển tab **Soạn thảo / Xem trước** trên mobile.
+3. Với bài thuộc **Series**, chọn chuỗi bài (hoặc tạo mới bằng nút `+`), kiểm tra các số thứ tự đã sử dụng để tránh trùng `409 Conflict`. Khi chuyển bài về **Độc lập**, `series_id` và `series_order` tự động được xóa khi lưu.
+4. Khi lưu hoặc xuất bản, cache được revalidate ngay cho trang chủ, `/post`, `/post/[slug]`, `/category/[type]` và `/tag/[slug]`.
 
-Với bài độc lập, giữ chế độ Standalone. Với bài theo chuỗi, chọn Series, tìm series theo ID/tên/slug rồi dùng order được đề xuất hoặc nhập order khác chưa được dùng. Nút `+` trong field mở modal tạo series và tự chọn series mới. Chuyển lại Standalone sẽ xoá cả series và order khi lưu.
+---
 
-Khi sửa hoặc xoá, nhập trực tiếp vào field để tìm nhanh. Nút bộ lọc trong field mở selector nâng cao: post có thể lọc theo từ khoá, category, level, type, trạng thái và tag; post/tag/series đều có phân trang để không phụ thuộc một dropdown dài. Modal tạo/sửa hỗ trợ phím Escape và click ngoài backdrop để đóng nhanh.
+## 4. Quản lý Tài liệu Hệ thống (`/docs`)
 
-## Quản lý series
+1. Trang `/docs` (Documentation Hub) hiển thị hướng dẫn cú pháp Markdown & MDX cùng danh sách chủ đề trong `site_settings` (`key = 'docs_config'`).
+2. Nhấn **Chỉnh sửa tài liệu Docs** tại `/admin` hoặc nút **Sửa** trực tiếp trên `/docs` để mở `DocsEditorModal`.
+3. Hỗ trợ thêm/xóa mục tài liệu (có hộp thoại xác nhận), đảm bảo `slug` không trùng lặp, xem trước MDX trực tiếp, chèn ảnh từ R2 và nút **Khôi phục mặc định** lấy từ `DEFAULT_DOCS_CONFIG`.
+4. Sau khi lưu qua `PUT /api/admin/docs`, nội dung `/docs` được revalidate tức thì.
 
-1. Tạo series tại section Tạo mới hoặc từ field Series trong form bài viết.
-2. Nhập name, slug và description tuỳ chọn; slug tự sinh nhưng có thể chỉnh.
-3. Sửa hoặc xoá qua quick search hay advanced selector theo ID, name và slug.
-4. Trước khi xoá, gỡ toàn bộ bài khỏi series bằng cách chuyển chúng sang Standalone hoặc sang series khác.
-5. API trả `409` nếu order bị trùng hoặc series vẫn còn bài.
+---
 
-## Quản lý danh mục
+## 5. Quản lý Danh mục, Series & Thẻ
 
-1. Admin mở section Danh mục tại `/admin` (hiển thị dưới dạng 1 dòng tóm tắt với các pill danh mục cuộn ngang và số lượng bài viết).
-2. Nhấn vào bất kỳ pill danh mục nào hoặc nút "Tìm kiếm nâng cao" để mở hộp thoại tìm kiếm nâng cao (Advance Search Dialog).
-3. Trong hộp thoại, có thể tìm kiếm thời gian thực theo tên, slug, mục đích hoặc ví dụ; nhấn "+ Thêm danh mục" để mở modal tạo mới.
-4. Thao tác Sửa mở modal chỉnh sửa. Thao tác Xoá yêu cầu xác nhận và tự động bị vô hiệu hoá nếu danh mục đang có bài viết (`post_count > 0`).
+- **Danh mục (`Category`)**: Hiển thị hàng pill tóm tắt tại `/admin`, bấm vào để mở trình tìm kiếm nâng cao, thêm/sửa hoặc xóa. Không thể xóa danh mục đang có bài viết (`post_count > 0`).
+- **Chuỗi bài (`Series`)**: Tạo, chỉnh sửa tên/slug/mô tả và tìm kiếm có phân trang. Chỉ xóa được khi không còn bài viết liên kết.
+- **Thẻ (`Tag`)**: Tạo nhanh ngay trong trình soạn thảo bài viết hoặc quản lý tập trung tại `/admin`. Khi sửa/xóa, trạng thái chọn trên thanh quản lý tự động đồng bộ theo dữ liệu mới.
 
-## Quản lý ảnh & Thư viện Media
+---
 
-1. Admin mở `/admin/bucket`.
-2. Giao diện hiển thị thống kê tổng dung lượng lưu trữ (Total Storage) và tổng số file media trên Cloudflare R2 bucket.
-3. Mỗi thư mục hiển thị kích thước đệ quy thực tế và số lượng tệp bên trong (`size` và `fileCount`).
-4. Nhập tên và nhấn Tạo thư mục; danh sách được làm mới ngay để mở folder và upload ảnh.
-5. Server ghi object qua S3 API của Cloudflare R2.
-6. Chọn ảnh trực tiếp trong form bài viết hoặc sao chép URL `/api/media/*` (hoặc URL CDN qua custom domain).
-7. Khi đổi tên hoặc xoá file, kiểm tra các bài đang tham chiếu URL cũ.
+## 6. Thư viện Media (Cloudflare R2)
 
-## Cài đặt hệ thống (Site Settings & Banner)
+1. Quản lý tại `/admin/bucket` hoặc qua `MediaPickerModal` trong trình soạn thảo.
+2. Backend kiểm tra định dạng ảnh thực tế bằng **magic bytes** (`PNG`, `JPEG`, `GIF`, `WebP`, `AVIF`; tối đa `10 MB`) và từ chối `SVG` để ngăn XSS cùng origin.
+3. Hỗ trợ tạo thư mục, đổi tên (tự giữ tiền tố thư mục nếu chỉ nhập tên tệp), xóa (bắt buộc đường dẫn hợp lệ, tránh xóa nhầm gốc) và thống kê dung lượng toàn bucket khi ở thư mục gốc.
+4. Lưu ý: URL đã chèn trong nội dung bài viết không tự động đổi khi đổi tên hoặc xóa tệp trên R2.
 
-1. Admin mở cột **Site Settings** (bên phải) tại `/admin`.
-2. **Accent Color**: Chọn màu hoặc nhập mã hex sáu chữ số để đồng bộ màu nhấn trên toàn bộ giao diện (Spotlight, Button, Link, Badge).
-3. **Banner thông báo**:
-   - Bật/tắt hiển thị banner.
-   - Nhập nội dung thông báo đa ngôn ngữ (hỗ trợ HTML).
-   - Tùy biến dải màu nền 3 gradient (`color1`, `color2`, `color3`) và độ trong suốt (opacity).
-   - Tùy biến nút kêu gọi hành động (CTA): nhãn đa ngôn ngữ, đường dẫn, màu nền, màu chữ và màu viền (1.5px).
-   - Điều chỉnh chiều cao banner (px) và thời gian giãn cách phục hồi sau khi đóng (cooldown minutes).
-4. Nhấn "Lưu cài đặt", API `PATCH /api/admin/settings` lưu cấu hình vào `site_settings` và tự động revalidate cache ngay lập tức.
+---
 
-## Kiểm tra trước release
+## 7. Cài đặt Giao diện & Cơ sở dữ liệu
+
+### Cài đặt trang (`site_settings`)
+- **Màu chủ đề (Accent Color)**: Nhập mã `#RRGGBB`, chọn nhanh từ bảng màu gợi ý hoặc khôi phục màu mặc định; hỗ trợ **Hoàn tác** / **Lưu** và tự động tính sắc độ tương phản trong không gian `oklab` cho cả Dark và Light mode.
+- **Banner thông báo**: Cấu hình bật/tắt, chỉnh sửa tách gọn theo 3 tab (**Nội dung**, **Màu sắc**, **Hiển thị**), xem trước trực tiếp trên toàn màn hình qua nút **Nhấn để xem trước Banner**, hỗ trợ nội dung song ngữ Việt/Anh đã làm sạch bằng `sanitizeBannerHtml`, dải gradient 3 màu, chiều cao, cooldown và kiểm tra URL an toàn (`isSafeUrl`).
+- **Hiệu ứng phủ toàn trang (`Overlay Effects`)**: Panel khung chờ (`Something` / `OverlayEffectsSection`) gắn sẵn với tầng hiển thị trên cùng toàn trang (`OverlayEffectsLayer`, `z-[10000]`, `pointer-events-none`) để phát triển các hiệu ứng như tuyết rơi hoặc thú cưng di chuyển.
+
+### Cơ sở dữ liệu (`/admin/database`)
+- Chuyển đổi giữa **Bảng dữ liệu** (sắp xếp theo từng cột) và **Sơ đồ quan hệ ER** trực quan (`@xyflow/react` v13, tự động đồng bộ giao diện Dark/Light).
+
+---
+
+## 8. Kiểm tra chất lượng trước khi phát hành
 
 ```bash
-# Trong container (không cần cài Node lên host):
-podman compose exec web pnpm check
-
-# Hoặc nếu chạy native:
+# Kiểm tra đầy đủ (TypeScript + ESLint + Next.js Production Build)
 pnpm check
+
+# Kiểm tra xung đột peer dependencies & mã dư thừa
+pnpm peers
+pnpm knip
 ```
 
-Sau đó kiểm tra homepage, search, bài showcase MDX, đăng nhập, series CRUD/order/navigation, CMS, selector nâng cao, database viewer, tạo folder/upload R2, banner cooldown, theme và accent trên desktop/mobile.
+Hoặc chạy trong container Podman: `podman compose exec web pnpm check`.
 
-## Quy trình Gitflow (Branching Strategy)
+---
 
-Dự án áp dụng mô hình Gitflow tiêu chuẩn với 5 loại nhánh:
+## 9. Quy trình Git & CI/CD
+
+### Nhánh làm việc
+- `main`: Mã nguồn ổn định chạy trên Production; luôn gắn tag `vX.Y.Z` khi phát hành. Không commit trực tiếp.
+- `develop`: Nhánh tích hợp tính năng mới từ `feature/*`.
+- `release/vX.Y.Z`: Nhánh chuẩn bị phát hành tách từ `develop`; sau khi hoàn tất merge vào cả `main` và `develop`.
+- `hotfix/vX.Y.Z`: Nhánh vá lỗi khẩn cấp tách từ `main`; sau khi kiểm tra merge ngược vào cả `main` và `develop`.
 
 ```text
-main ──────────────────────────────● (v2.2.1) ───────────────● (v2.3.0) ───
-      \                           /     \                   /
-hotfix \─────────────────────────/       \                 /
-        \                                 \               /
-release  \                                 \───●─────────/
-          \                                   / \       /
-develop ───●─────────────────────────────────●───\─────●──────────────────
-            \                               /     \   /
-feature      \───●─────────────────────────/       \─/
+main ────────────────────────● (v3.2.2) ───────────────● (v3.3.0) ───
+      \                     /     \                   /
+hotfix \───────────────────/       \                 /
+        \                           \               /
+release  \                           \───●─────────/
+          \                             / \       /
+develop ───●───────────────────────────●───\─────●──────────────────
+            \                         /     \   /
+feature      \───●───────────────────/       \─/
 ```
 
-### 1. `main` (Production)
-- Chứa mã nguồn ổn định nhất đang chạy thực tế trên production.
-- Không commit trực tiếp vào `main`.
-- Chỉ nhận merge từ nhánh `release/*` (khi ra mắt bản mới) hoặc `hotfix/*` (khi sửa lỗi khẩn cấp).
-- Mỗi lần merge vào `main` luôn tạo một Git Tag tương ứng (`vX.Y.Z`).
+### Luồng Release (`develop` → `release` → `main`)
+1. Chạy `pnpm check`, nâng `"version"` trong `package.json` và commit lên `develop`.
+2. Tạo hoặc cập nhật nhánh `release/vX.Y.Z` từ `develop`, hoàn thiện changelog & PR vào `main`.
+3. Chờ **CI Quality Gate (`ci.yml`)** vượt qua (`pnpm install --frozen-lockfile`, `typecheck`, `lint`, `build`).
+4. Merge PR vào `main`: **Automated Release (`release.yml`)** tự động tạo Git Tag `vX.Y.Z` và phát hành **GitHub Release** kèm `Full Changelog`.
+5. Back-merge `main` về `develop` để đồng bộ lịch sử.
 
-### 2. `develop` (Integration)
-- Nhánh cơ sở tích hợp cho toàn bộ quá trình phát triển.
-- Chứa các tính năng đã hoàn thành và sẵn sàng cho lần phát hành tiếp theo.
-- Tách từ `main` ban đầu; nhận merge từ các nhánh `feature/*`, `release/*` và `hotfix/*`.
-
-### 3. `feature/*` (Tính năng mới)
-- **Tách từ**: `develop`.
-- **Merge vào**: `develop`.
-- **Đặt tên**: `feature/<tên-tính-năng>` (ví dụ: `feature/dark-mode-toggle`, `feature/comment-system`).
-- **Quy trình**:
-  ```bash
-  git checkout develop
-  git pull origin develop
-  git checkout -b feature/awesome-feature
-  # Code và commit...
-  git checkout develop
-  git merge --no-ff feature/awesome-feature
-  git branch -d feature/awesome-feature
-  ```
-
-### 4. `release/*` (Chuẩn bị phát hành)
-- **Tách từ**: `develop` khi đã đủ tính năng cho một phiên bản mới.
-- **Merge vào**: Cả `main` (để release) VÀ `develop` (để đồng bộ các chỉnh sửa cuối cùng).
-- **Đặt tên**: `release/vX.Y.Z` (ví dụ: `release/v2.3.0`).
-- **Nhiệm vụ**: Chạy `pnpm check`, cập nhật số phiên bản trong `package.json`, hoàn thiện `README.md`, changelog và sửa các lỗi phát sinh nhỏ.
-- **Quy trình hoàn tất**:
-  ```bash
-  # Merge vào main & gắn tag
-  git checkout main
-  git merge --no-ff release/v2.3.0
-  git tag -a v2.3.0 -m "Release version v2.3.0"
-
-  # Merge ngược lại vào develop để đồng bộ
-  git checkout develop
-  git merge --no-ff release/v2.3.0
-
-  # Xóa nhánh release
-  git branch -d release/v2.3.0
-  ```
-
-### 5. `hotfix/*` (Sửa lỗi khẩn cấp trên Production)
-- **Tách từ**: `main` khi phát hiện lỗi nghiêm trọng trên production cần xử lý ngay lập tức mà không chờ chu kỳ release.
-- **Merge vào**: Cả `main` (gắn tag patch, ví dụ: `v2.2.2`) VÀ `develop`.
-- **Đặt tên**: `hotfix/vX.Y.Z` hoặc `hotfix/<tên-lỗi>`.
-- **Quy trình**:
-  ```bash
-  git checkout main
-  git checkout -b hotfix/v2.2.2
-  # Sửa lỗi, kiểm tra pnpm check...
-  git checkout main
-  git merge --no-ff hotfix/v2.2.2
-  git tag -a v2.2.2 -m "Hotfix version v2.2.2"
-
-  git checkout develop
-  git merge --no-ff hotfix/v2.2.2
-
-  git branch -d hotfix/v2.2.2
-  ```
-
-
-## CI/CD & Tự động phát hành (GitHub Actions)
-
-Dự án tích hợp hai luồng tự động hóa trên GitHub Actions tại `.github/workflows/`:
-
-1. **CI Quality Gate (`ci.yml`)**:
-   - Tự động chạy khi có `push` hoặc `pull_request` vào `develop`, `release`, `main`.
-   - Khởi tạo môi trường Node.js 24 + pnpm 12 (kèm bộ nhớ đệm store và `.next/cache`).
-   - Thực thi tuần tự: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `pnpm build` (với biến môi trường fallback an toàn, không lộ Secret nhạy cảm).
-2. **Automated GitHub Release (`release.yml`)**:
-   - Tự động kích hoạt khi nhánh `release` được merge vào `main`.
-   - Tự động đọc số phiên bản từ `package.json`, trích xuất tiêu đề và nội dung mô tả (Release Notes) của Pull Request vừa merge, tạo Git Tag `vX.Y.Z` và phát hành **GitHub Release** chính thức kèm liên kết `Full Changelog`.
+### Luồng Hotfix (`main` → `hotfix/*` → `main`)
+1. `git checkout -b hotfix/vX.Y.Z main`, sửa lỗi, tăng PATCH version và chạy `pnpm check`.
+2. Mở PR trực tiếp vào `main`; CI `ci.yml` tự động chạy trên nhánh `hotfix/**`.
+3. Sau khi merge và phát hành tag mới trên `main`, back-merge `main` về `develop` (và `release` nếu đang mở), rồi xóa nhánh hotfix.

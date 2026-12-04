@@ -1,8 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AdminCategory, AdminPost, AdminTag } from "@/types/admin";
-import { DEFAULT_DOCS_CONFIG, type DocsConfig } from "@/data/docs-content";
+import type { DocsConfig } from "@/data/docs-content";
+import { useUser } from "@/contexts/UserContext";
+
+const EMPTY_DOCS_CONFIG: DocsConfig = { items: [] };
 
 interface BucketEntryItem {
     name: string;
@@ -59,10 +62,6 @@ interface AdminCacheContextValue {
     categories: AdminCategory[];
     docsConfig: DocsConfig;
     setDocsConfig: (config: DocsConfig) => void;
-    pendingDocsEditorSlug: string | null;
-    setPendingDocsEditorSlug: (slug: string | null) => void;
-    pendingEditPostId: number | null;
-    setPendingEditPostId: (id: number | null) => void;
     isAdminLoading: boolean;
     hasLoadedAdmin: boolean;
     adminLoadedAt: Date | null;
@@ -92,13 +91,13 @@ interface AdminCacheContextValue {
 const AdminCacheContext = createContext<AdminCacheContextValue | null>(null);
 
 export function AdminCacheProvider({ children }: { children: ReactNode }) {
+    const { user } = useUser();
+
     // 1. Admin Workspace state
     const [posts, setPosts] = useState<AdminPost[]>([]);
     const [tags, setTags] = useState<AdminTag[]>([]);
     const [categories, setCategories] = useState<AdminCategory[]>([]);
-    const [docsConfig, setDocsConfig] = useState<DocsConfig>(DEFAULT_DOCS_CONFIG);
-    const [pendingDocsEditorSlug, setPendingDocsEditorSlug] = useState<string | null>(null);
-    const [pendingEditPostId, setPendingEditPostId] = useState<number | null>(null);
+    const [docsConfig, setDocsConfig] = useState<DocsConfig>(EMPTY_DOCS_CONFIG);
     const [isAdminLoading, setIsAdminLoading] = useState(false);
     const [hasLoadedAdmin, setHasLoadedAdmin] = useState(false);
     const [adminLoadedAt, setAdminLoadedAt] = useState<Date | null>(null);
@@ -110,7 +109,7 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         setIsAdminLoading(true);
         try {
             const [postsRes, tagsRes, categoriesRes, docsRes] = await Promise.all([
-                fetch("/api/admin/posts?pageSize=50"),
+                fetch("/api/admin/posts?pageSize=500"),
                 fetch("/api/admin/tags"),
                 fetch("/api/admin/categories"),
                 fetch("/api/admin/docs"),
@@ -121,9 +120,13 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 categoriesRes.json(),
                 docsRes.json().catch(() => ({ success: false })),
             ]);
-            if (postsJson.success) setPosts(postsJson.data.items ?? []);
-            if (tagsJson.success) setTags(tagsJson.data ?? []);
-            if (categoriesJson.success) setCategories(categoriesJson.data ?? []);
+            if (!postsRes.ok || !postsJson.success || !tagsRes.ok || !tagsJson.success || !categoriesRes.ok || !categoriesJson.success) {
+                onError?.(postsJson?.message || tagsJson?.message || categoriesJson?.message || "Failed to load admin data");
+                return;
+            }
+            setPosts(postsJson.data.items ?? []);
+            setTags(tagsJson.data ?? []);
+            setCategories(categoriesJson.data ?? []);
             if (docsJson.success && docsJson.data) setDocsConfig(docsJson.data);
             setHasLoadedAdmin(true);
             setAdminLoadedAt(new Date());
@@ -142,6 +145,7 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
 
     // 2. Bucket state
     const bucketCacheRef = useRef<Map<string, BucketPrefixCacheEntry>>(new Map());
+    const bucketReqIdRef = useRef(0);
     const [, setBucketVersion] = useState(0);
     const [totalBucketStats, setTotalBucketStats] = useState<{ totalSize: number; totalFiles: number } | null>(null);
     const [isBucketLoading, setIsBucketLoading] = useState(false);
@@ -169,19 +173,21 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
             bucketCacheRef.current.clear();
         }
 
+        const requestId = ++bucketReqIdRef.current;
         setIsBucketLoading(true);
         try {
             const url = new URL("/api/admin/bucket", window.location.origin);
             if (prefix) url.searchParams.set("prefix", prefix);
             const res = await fetch(url.toString());
             const json = await res.json();
-            if (json.success && json.data) {
+            if (requestId !== bucketReqIdRef.current) return null;
+            if (res.ok && json.success && json.data) {
                 const entry: BucketPrefixCacheEntry = {
                     folders: json.data.folders ?? [],
                     files: json.data.files ?? [],
                 };
                 bucketCacheRef.current.set(prefix, entry);
-                if (json.data.totalSize !== undefined && json.data.totalFiles !== undefined) {
+                if (prefix === "" && json.data.totalSize !== undefined && json.data.totalFiles !== undefined) {
                     setTotalBucketStats({
                         totalSize: json.data.totalSize,
                         totalFiles: json.data.totalFiles,
@@ -194,10 +200,14 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
             opts?.onError?.(json.message || "Unable to load files");
             return null;
         } catch (err) {
-            opts?.onError?.(err instanceof Error ? err.message : "Unable to load files");
+            if (requestId === bucketReqIdRef.current) {
+                opts?.onError?.(err instanceof Error ? err.message : "Unable to load files");
+            }
             return null;
         } finally {
-            setIsBucketLoading(false);
+            if (requestId === bucketReqIdRef.current) {
+                setIsBucketLoading(false);
+            }
         }
     }, []);
 
@@ -207,6 +217,22 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
     const [hasLoadedDatabase, setHasLoadedDatabase] = useState(false);
     const [databaseLoadedAt, setDatabaseLoadedAt] = useState<Date | null>(null);
     const dbInFlightRef = useRef(false);
+
+    useEffect(() => {
+        if (user) return;
+        setPosts([]);
+        setTags([]);
+        setCategories([]);
+        setDocsConfig(EMPTY_DOCS_CONFIG);
+        setHasLoadedAdmin(false);
+        setAdminLoadedAt(null);
+        bucketCacheRef.current.clear();
+        setTotalBucketStats(null);
+        setBucketLoadedAt(null);
+        setDatabaseData(EMPTY_DB_DATA);
+        setHasLoadedDatabase(false);
+        setDatabaseLoadedAt(null);
+    }, [user]);
 
     const refreshDatabaseData = useCallback(async (onError?: (msg: string) => void) => {
         if (dbInFlightRef.current) return;
@@ -243,10 +269,6 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 categories,
                 docsConfig,
                 setDocsConfig,
-                pendingDocsEditorSlug,
-                setPendingDocsEditorSlug,
-                pendingEditPostId,
-                setPendingEditPostId,
                 isAdminLoading,
                 hasLoadedAdmin,
                 adminLoadedAt,

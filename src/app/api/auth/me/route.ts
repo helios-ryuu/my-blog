@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/server";
 import { apiSuccess } from "@/lib/api-helpers";
 
 export async function GET() {

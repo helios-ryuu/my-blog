@@ -18,6 +18,7 @@ export interface ListOptions {
     page?: number;
     pageSize?: number;
     tag?: string;
+    tagId?: number;
     category?: PostCategory;
     level?: PostLevel;
     q?: string;
@@ -55,17 +56,16 @@ async function attachRelations<T extends DbPost | DbPostSummary>(
     posts: T[],
 ): Promise<Array<T & { tags: DbTag[]; series: DbSeries | null; type: PostType }>> {
     if (posts.length === 0) return [];
-    const withTags = await attachTags(supabase, posts);
     const seriesIds = [...new Set(posts.flatMap((post) => post.series_id ? [post.series_id] : []))];
+    const [withTags, seriesRows] = await Promise.all([
+        attachTags(supabase, posts),
+        seriesIds.length > 0
+            ? supabase.from("series").select("id, name, slug, description, created_at, updated_at").in("id", seriesIds)
+            : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (seriesRows.error) throw new Error(seriesRows.error.message);
     const byId = new Map<number, DbSeries>();
-    if (seriesIds.length > 0) {
-        const { data, error } = await supabase
-            .from("series")
-            .select("id, name, slug, description, created_at, updated_at")
-            .in("id", seriesIds);
-        if (error) throw new Error(error.message);
-        for (const series of (data ?? []) as DbSeries[]) byId.set(series.id, series);
-    }
+    for (const series of (seriesRows.data ?? []) as DbSeries[]) byId.set(series.id, series);
     return withTags.map((post) => ({
         ...post,
         series: post.series_id ? byId.get(post.series_id) ?? null : null,
@@ -73,12 +73,23 @@ async function attachRelations<T extends DbPost | DbPostSummary>(
     }));
 }
 
+const MAX_PG_BIGINT = "9223372036854775807";
+
+function escapePostgrestFilter(value: string): string {
+    return value.replace(/[%_*?,()\"\\]/g, " ").trim();
+}
+
+function isPostgresBigInt(value: string): boolean {
+    if (!/^[1-9]\d{0,18}$/.test(value)) return false;
+    return value.length < 19 || value <= MAX_PG_BIGINT;
+}
+
 export async function listPosts(
     supabase: SupabaseClient,
     opts: ListOptions = {},
 ): Promise<{ items: DbPostSummaryWithRelations[]; total: number; page: number; pageSize: number }> {
-    const page = Math.max(1, opts.page ?? 1);
-    const pageSize = Math.min(50, Math.max(1, opts.pageSize ?? 10));
+    const page = Number.isFinite(opts.page) ? Math.max(1, Math.trunc(opts.page!)) : 1;
+    const pageSize = Number.isFinite(opts.pageSize) ? Math.min(500, Math.max(1, Math.trunc(opts.pageSize!))) : 10;
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
@@ -96,23 +107,26 @@ export async function listPosts(
     if (opts.type === "series") query = query.not("series_id", "is", null);
     if (opts.seriesId) query = query.eq("series_id", opts.seriesId);
     if (opts.q) {
-        const escaped = opts.q.replace(/[%,()\"]/g, " ").trim();
+        const escaped = escapePostgrestFilter(opts.q);
         if (escaped) {
             const filters = [
                 `title.ilike.%${escaped}%`,
                 `slug.ilike.%${escaped}%`,
                 `description.ilike.%${escaped}%`,
             ];
-            if (/^\d+$/.test(escaped)) filters.push(`id.eq.${escaped}`);
+            if (isPostgresBigInt(escaped)) filters.push(`id.eq.${escaped}`);
             query = query.or(filters.join(","));
         }
     }
 
-    if (opts.tag) {
-        const { data: tagRow } = await supabase.from("tag").select("id").eq("slug", opts.tag).single();
-        const row = tagRow as { id: number } | null;
-        if (!row) return { items: [], total: 0, page, pageSize };
-        const { data: rels } = await supabase.from("post_tags").select("post_id").eq("tag_id", row.id);
+    if (opts.tagId || opts.tag) {
+        let resolvedTagId = opts.tagId;
+        if (!resolvedTagId && opts.tag) {
+            const { data: tagRow } = await supabase.from("tag").select("id").eq("slug", opts.tag).single();
+            resolvedTagId = (tagRow as { id: number } | null)?.id;
+        }
+        if (!resolvedTagId) return { items: [], total: 0, page, pageSize };
+        const { data: rels } = await supabase.from("post_tags").select("post_id").eq("tag_id", resolvedTagId);
         const ids = ((rels ?? []) as Array<{ post_id: number }>).map((r) => r.post_id);
         if (ids.length === 0) return { items: [], total: 0, page, pageSize };
         query = query.in("id", ids);
@@ -216,8 +230,15 @@ export async function updatePost(
     const { tag_ids, ...rest } = patch;
     const update: Record<string, unknown> = { ...rest };
     if (rest.published === true) {
-        const existing = await getPostById(supabase, id);
-        if (existing && !existing.published_at) update.published_at = new Date().toISOString();
+        const { data: existingRow, error: existingErr } = await supabase
+            .from("post")
+            .select("published_at")
+            .eq("id", id)
+            .maybeSingle();
+        if (existingErr) throw new Error(existingErr.message);
+        if (existingRow && !(existingRow as { published_at: string | null }).published_at) {
+            update.published_at = new Date().toISOString();
+        }
     } else if (rest.published === false) {
         update.published_at = null;
     }
@@ -248,10 +269,31 @@ async function replacePostTags(
     postId: number,
     tagIds: number[],
 ): Promise<void> {
-    const { error: delErr } = await supabase.from("post_tags").delete().eq("post_id", postId);
-    if (delErr) throw new Error(delErr.message);
-    if (tagIds.length === 0) return;
-    const rows = tagIds.map((tag_id) => ({ post_id: postId, tag_id }));
-    const { error } = await supabase.from("post_tags").insert(rows);
-    if (error) throw new Error(error.message);
+    const nextIds = [...new Set(tagIds)];
+    const { data: existingRows, error: fetchErr } = await supabase
+        .from("post_tags")
+        .select("tag_id")
+        .eq("post_id", postId);
+    if (fetchErr) throw new Error(fetchErr.message);
+
+    const existingIds = new Set(((existingRows ?? []) as Array<{ tag_id: number }>).map((r) => r.tag_id));
+    const nextSet = new Set(nextIds);
+
+    const toAdd = nextIds.filter((tagId) => !existingIds.has(tagId));
+    const toRemove = [...existingIds].filter((tagId) => !nextSet.has(tagId));
+
+    if (toAdd.length > 0) {
+        const rows = toAdd.map((tag_id) => ({ post_id: postId, tag_id }));
+        const { error: insertErr } = await supabase.from("post_tags").insert(rows);
+        if (insertErr) throw new Error(insertErr.message);
+    }
+
+    if (toRemove.length > 0) {
+        const { error: delErr } = await supabase
+            .from("post_tags")
+            .delete()
+            .eq("post_id", postId)
+            .in("tag_id", toRemove);
+        if (delErr) throw new Error(delErr.message);
+    }
 }

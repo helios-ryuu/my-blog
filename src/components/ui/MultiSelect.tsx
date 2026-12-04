@@ -2,6 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ChevronDown, Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface MultiSelectProps {
     values: string[];
@@ -20,6 +21,7 @@ export default function MultiSelect({
     className = "",
     isActive = false,
 }: MultiSelectProps) {
+    const t = useTranslations("common");
     const activeValues = values.filter((v) => v !== "");
 
     const handleToggle = (value: string) => {
@@ -45,7 +47,7 @@ export default function MultiSelect({
         ? placeholder
         : activeValues.length === 1
             ? options.find((o) => o.value === activeValues[0])?.label || activeValues[0]
-            : `${activeValues.length} selected`;
+            : t("selectedCount", { count: activeValues.length });
 
     return (
         <DropdownMenu.Root>
@@ -61,7 +63,7 @@ export default function MultiSelect({
 
             <DropdownMenu.Portal>
                 <DropdownMenu.Content
-                    className="bg-background border border-(--border-color) rounded-[10px] shadow-lg z-50 p-1 min-w-(--radix-dropdown-menu-trigger-width) max-h-80 overflow-y-auto"
+                    className="bg-background border border-(--border-color) rounded-[10px] shadow-lg z-[120] p-1 min-w-(--radix-dropdown-menu-trigger-width) max-h-80 overflow-y-auto"
                     sideOffset={4}
                     align="start"
                 >

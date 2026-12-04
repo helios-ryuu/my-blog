@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { Renderer, Program, Mesh, Triangle } from "ogl";
 
-export type GradientWavesDetail = "low" | "medium" | "high";
+type GradientWavesDetail = "low" | "medium" | "high";
 
 export interface GradientWavesProps {
     horizonColor?: string;

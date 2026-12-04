@@ -1,7 +1,8 @@
 import CodeBlock from "@/components/ui/CodeBlock";
 import Image from "next/image";
 import { Info, Lightbulb, AlertCircle, AlertTriangle, ShieldAlert } from "lucide-react";
-import type { JSX, ReactNode } from "react";
+import { createSlugDeduplicator, extractTextFromReactNode } from "@/lib/toc";
+import { cloneElement, isValidElement, type JSX, type ReactNode } from "react";
 
 type MDXComponents = {
     [Key in keyof JSX.IntrinsicElements]?: (props: JSX.IntrinsicElements[Key]) => ReactNode;
@@ -9,15 +10,6 @@ type MDXComponents = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     [key: string]: any;
 };
-
-// Helper to create URL-friendly slug from text
-function slugify(text: string): string {
-    return text
-        .toString()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "");
-}
 
 // Alert component configuration
 const alertConfig = {
@@ -30,6 +22,15 @@ const alertConfig = {
 
 type AlertType = keyof typeof alertConfig;
 
+function assignStableKeys(nodes: ReactNode[], prefix: string): ReactNode[] {
+    return nodes.map((node, index) => {
+        if (isValidElement(node)) {
+            return node.key != null ? node : cloneElement(node, { key: `${prefix}-${index}` });
+        }
+        return node;
+    });
+}
+
 // Custom Alert component
 function Alert({ type = "note", title, children }: { type?: AlertType; title?: string; children: ReactNode }) {
     const config = alertConfig[type];
@@ -38,7 +39,7 @@ function Alert({ type = "note", title, children }: { type?: AlertType; title?: s
 
     return (
         <div
-            className="alert-box my-6 px-4 pt-3.5 pb-3 rounded-lg border"
+            className="alert-box my-6 md:mx-2 lg:mx-4 xl:mx-8 px-4 pt-3.5 pb-3 rounded-lg border"
             style={{
                 backgroundColor: `var(--alert-${config.variant}-bg)`,
                 borderColor: `var(--alert-${config.variant}-border)`,
@@ -93,30 +94,32 @@ function Video({ src, title }: { src: string; title?: string }) {
     );
 }
 
-function createMDXComponents(components: MDXComponents = {}): MDXComponents {
+export function createMDXComponents(components: MDXComponents = {}): MDXComponents {
+    const nextHeadingSlug = createSlugDeduplicator();
+
     return {
         h1: ({ children }) => (
-            <h1 className="text-4xl font-bold mt-8 mb-4">{children}</h1>
+            <h2 className="text-3xl font-bold mt-8 mb-4">{children}</h2>
         ),
         h2: ({ children }) => {
-            const id = slugify(String(children));
+            const id = nextHeadingSlug(extractTextFromReactNode(children));
             return (
                 <>
                     <hr className="mt-8 border-t border-(--border-color)" />
-                    <h2 id={id} className="text-2xl font-bold mt-4 mb-3 scroll-mt-20">{children}</h2>
+                    <h2 id={id} className="text-2xl font-bold mt-4 mb-5 scroll-mt-20">{children}</h2>
                 </>
             );
         },
         h3: ({ children }) => {
-            const id = slugify(String(children));
+            const id = nextHeadingSlug(extractTextFromReactNode(children));
             return <h3 id={id} className="text-xl font-semibold mt-4 mb-2 scroll-mt-20">{children}</h3>;
         },
         p: ({ children }) => (
-            <p className="text-sm my-2 leading-relaxed">{children}</p>
+            <p className="text-base mt-4 mb-2 leading-relaxed">{children}</p>
         ),
         ul: ({ children, className, ...props }) => (
             <ul
-                className={`text-sm list-inside my-2 ml-4 space-y-2 list-['-_'] ${className || ""}`}
+                className={`text-base list-inside mb-4 ml-2 space-y-0.5 list-['-_'] ${className || ""}`}
                 style={{ listStyleType: "'-  '" }}
                 {...props}
             >
@@ -124,7 +127,7 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
             </ul>
         ),
         ol: ({ children, className, ...props }) => (
-            <ol className={`text-sm list-decimal list-inside my-2 ml-4 space-y-2 ${className || ""}`} {...props}>
+            <ol className={`text-base list-decimal list-inside mb-4 ml-4 space-y-0.5 ${className || ""}`} {...props}>
                 {children}
             </ol>
         ),
@@ -143,8 +146,8 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
             // Inline code styling
             return (
                 <code
-                    className="bg-(--code-block) text-gray-200 px-1.5 py-0.5 rounded text-xs"
-                    style={{ fontFamily: 'var(--font-fira-code), monospace' }}
+                    className={`mdx-inline-code ${className || ''}`}
+                    {...props}
                 >
                     {children}
                 </code>
@@ -156,21 +159,22 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
             </CodeBlock>
         ),
         blockquote: ({ children }) => {
-            // Check for GitHub-style alerts: > [!NOTE], > [!TIP], etc.
+            // Check for GitHub-style alerts: > [!NOTE], > [!TIP], etc. (supporting multi-block body)
             const childArray = Array.isArray(children) ? children : [children];
+            const firstBlockIndex = childArray.findIndex(
+                (child) => isValidElement<{ children?: ReactNode }>(child) && child.props?.children !== undefined,
+            );
 
-            // Find the first paragraph to check for alert pattern
-            for (const child of childArray) {
-                if (child?.props?.children) {
-                    const grandChildren = child.props.children;
-
-                    // Get text for matching - handle both string and array
+            if (firstBlockIndex !== -1) {
+                const firstBlock = childArray[firstBlockIndex];
+                if (isValidElement<{ children?: ReactNode }>(firstBlock)) {
+                    const grandChildren = firstBlock.props.children;
                     let textToMatch: string | null = null;
-                    if (typeof grandChildren === 'string') {
+                    if (typeof grandChildren === "string") {
                         textToMatch = grandChildren;
                     } else if (Array.isArray(grandChildren)) {
-                        const firstString = grandChildren.find((c: unknown) => typeof c === 'string');
-                        if (typeof firstString === 'string') {
+                        const firstString = grandChildren.find((c: unknown) => typeof c === "string");
+                        if (typeof firstString === "string") {
                             textToMatch = firstString;
                         }
                     }
@@ -179,23 +183,40 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
                         const alertMatch = textToMatch.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i);
                         if (alertMatch) {
                             const alertType = alertMatch[1].toLowerCase() as AlertType;
+                            const cleanedFirstText = textToMatch.replace(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i, "");
 
-                            // Extract clean content - remove the alert marker from the text
-                            const cleanedFirstText = textToMatch.replace(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i, '');
-
-                            // Build clean content for Alert
-                            let alertContent: ReactNode;
-                            if (typeof grandChildren === 'string') {
-                                alertContent = cleanedFirstText;
+                            let cleanedGrandChildren: ReactNode;
+                            if (typeof grandChildren === "string") {
+                                cleanedGrandChildren = cleanedFirstText;
                             } else if (Array.isArray(grandChildren)) {
-                                alertContent = grandChildren.map((gc: unknown) =>
-                                    gc === textToMatch ? cleanedFirstText : gc
-                                ) as ReactNode[];
+                                cleanedGrandChildren = assignStableKeys(
+                                    grandChildren.map((gc: unknown) =>
+                                        gc === textToMatch ? cleanedFirstText : (gc as ReactNode),
+                                    ),
+                                    "alert-inline",
+                                );
                             } else {
-                                alertContent = cleanedFirstText;
+                                cleanedGrandChildren = cleanedFirstText;
                             }
 
-                            return <Alert type={alertType}>{alertContent}</Alert>;
+                            const updatedFirstBlock = Array.isArray(cleanedGrandChildren)
+                                ? cloneElement(firstBlock, { key: firstBlock.key ?? "alert-block-0" }, ...cleanedGrandChildren)
+                                : cloneElement(firstBlock, { key: firstBlock.key ?? "alert-block-0", children: cleanedGrandChildren });
+                            const hasFirstBlockText =
+                                typeof cleanedFirstText === "string"
+                                    ? cleanedFirstText.trim().length > 0 || (Array.isArray(grandChildren) && grandChildren.length > 1)
+                                    : true;
+
+                            const restBlocks = childArray
+                                .slice(firstBlockIndex + 1)
+                                .filter((node) => !(typeof node === "string" && node.trim() === ""));
+
+                            const alertBody = assignStableKeys(
+                                [...(hasFirstBlockText ? [updatedFirstBlock] : []), ...restBlocks],
+                                "alert-block",
+                            );
+
+                            return <Alert type={alertType}>{alertBody}</Alert>;
                         }
                     }
                 }
@@ -208,6 +229,23 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
                 </blockquote>
             );
         },
+        // Collapsible block: <details> và <summary>
+        details: ({ children, className, ...props }) => (
+            <details
+                className={`group my-4 rounded-lg border border-(--border-color) bg-(--post-card)/60 px-4 py-3 transition-all [&[open]]:bg-(--post-card) ${className || ""}`}
+                {...props}
+            >
+                {children}
+            </details>
+        ),
+        summary: ({ children, className, ...props }) => (
+            <summary
+                className={`cursor-pointer font-medium text-base text-foreground hover:text-accent select-none py-1 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-accent rounded ${className || ""}`}
+                {...props}
+            >
+                {children}
+            </summary>
+        ),
         hr: () => <hr className="mt-8 border-t border-(--border-color)" />,
         table: ({ children }) => (
             <div className="overflow-x-auto my-6">
@@ -217,7 +255,7 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
             </div>
         ),
         thead: ({ children }) => (
-            <thead className="text-md bg-(--post-card)">{children}</thead>
+            <thead className="text-base">{children}</thead>
         ),
         tbody: ({ children }) => (
             <tbody>{children}</tbody>
@@ -226,17 +264,21 @@ function createMDXComponents(components: MDXComponents = {}): MDXComponents {
             <tr className="border-b border-(--border-color)">{children}</tr>
         ),
         th: ({ children, ...props }) => (
-            <th {...props} className="px-4 py-2 text-left font-semibold border-r border-(--border-color) last:border-r-0">
+            <th {...props} className="px-4 py-2 text-left font-semibold text-base border-r border-(--border-color) last:border-r-0 bg-(--post-card) transition-colors">
                 {children}
             </th>
         ),
         td: ({ children, ...props }) => (
-            <td {...props} className="text-sm px-4 py-2 border-r border-(--border-color) last:border-r-0">
+            <td {...props} className="text-base px-4 py-2 border-r border-(--border-color) last:border-r-0">
                 {children}
             </td>
         ),
-        a: ({ href, children }) => (
-            <a href={href} className="text-accent hover:underline">
+        a: ({ href, children, className, ...props }) => (
+            <a
+                href={href}
+                {...props}
+                className={`text-accent break-words hover:underline ${className || ""}`}
+            >
                 {children}
             </a>
         ),

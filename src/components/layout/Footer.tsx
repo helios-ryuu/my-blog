@@ -21,7 +21,7 @@ export default function Footer({ transparent = false }: { transparent?: boolean 
                         <Image src="/favicon.ico" alt="" width={34} height={34} className="h-8 w-8" />
                         <div>
                             <div className="font-semibold text-foreground">{SITE_NAME}</div>
-                            <div className="text-xs text-foreground/58">{t("tagline")}</div>
+                            <div className="text-xs text-foreground/65">{t("tagline")}</div>
                         </div>
                     </div>
                     <p className="mt-3 max-w-md text-xs leading-relaxed text-foreground/70">
@@ -31,7 +31,7 @@ export default function Footer({ transparent = false }: { transparent?: boolean 
 
                 <div>
                     <h3 className="mb-2 text-sm font-semibold uppercase tracking-widest text-foreground">{t("navigation")}</h3>
-                    <nav className="grid grid-cols-2 gap-1">
+                    <nav aria-label={t("navigation")} className="grid grid-cols-2 gap-1">
                         {links.map((item) => (
                             <Link key={item.href} href={item.href} className="text-sm text-foreground transition-colors hover:text-accent">
                                 {tNav(item.labelKey)}

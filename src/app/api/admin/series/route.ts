@@ -8,13 +8,15 @@ import {
     listSeriesWithPostCounts,
 } from "@/lib/series-db";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 
 export async function GET(request: NextRequest) {
     try {
         await requireAdmin();
-        const page = Number(request.nextUrl.searchParams.get("page") ?? 1);
-        const pageSize = Number(request.nextUrl.searchParams.get("pageSize") ?? 20);
+        const rawPage = Number(request.nextUrl.searchParams.get("page") ?? 1);
+        const rawPageSize = Number(request.nextUrl.searchParams.get("pageSize") ?? 20);
+        const page = Number.isFinite(rawPage) ? rawPage : 1;
+        const pageSize = Number.isFinite(rawPageSize) ? rawPageSize : 20;
         const q = request.nextUrl.searchParams.get("q")?.trim() || undefined;
         if (q && q.length > 100) throw new HttpError(400, "Search query is too long");
         return apiSuccess(await listSeriesWithPostCounts(createSupabaseAdminClient(), { page, pageSize, q }));

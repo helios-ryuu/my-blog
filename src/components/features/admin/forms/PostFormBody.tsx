@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FolderOpen, Upload, X, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { FolderOpen, Upload, Loader2, Maximize2, Minimize2 } from "lucide-react";
 import { FormField, FormInput, FormTextarea, FormSelectDropdown } from "../common/FormFields";
 import { TagSelector } from "../common/TagSelector";
-import BucketManager from "../tabs/BucketManager";
+import MediaPickerModal from "../modals/MediaPickerModal";
 import type { AdminCategory, AdminSeries, AdminTag } from "@/types/admin";
 import { CHAR_LIMITS, LEVELS } from "@/types/admin";
 import type { PostFormData } from "@/hooks/usePostFormValidation";
@@ -15,7 +15,6 @@ import {
     type PostLevel,
 } from "@/types/database";
 import { useTranslations } from "next-intl";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
 import SeriesSelector from "../common/SeriesSelector";
 
 interface PostFormBodyProps {
@@ -29,6 +28,7 @@ interface PostFormBodyProps {
     onToggleTag: (tagId: number) => void;
     onAddNewTag?: () => void;
     onAddNewSeries?: () => void;
+    onOverlayChange?: (open: boolean) => void;
     validationErrors: Record<string, string>;
     validationWarnings: Record<string, string>;
     autoSlug?: boolean;
@@ -46,6 +46,7 @@ export function PostFormBody({
     onToggleTag,
     onAddNewTag,
     onAddNewSeries,
+    onOverlayChange,
     validationErrors,
     validationWarnings,
     autoSlug = false,
@@ -62,7 +63,21 @@ export function PostFormBody({
     const [usedSeriesOrders, setUsedSeriesOrders] = useState<number[]>([]);
     const [isLoadingSeriesOrders, setIsLoadingSeriesOrders] = useState(false);
 
-    useEscapeKey(() => setIsPickerOpen(false), isPickerOpen);
+    useEffect(() => {
+        onOverlayChange?.(isPickerOpen || isContentExpanded);
+    }, [isContentExpanded, isPickerOpen, onOverlayChange]);
+
+    useEffect(() => {
+        if (!isContentExpanded) return;
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                setIsContentExpanded(false);
+            }
+        };
+        window.addEventListener("keydown", handleEscape, true);
+        return () => window.removeEventListener("keydown", handleEscape, true);
+    }, [isContentExpanded]);
 
     const loadSeriesOrders = useCallback(async (seriesId: number, fillNext = false) => {
         setIsLoadingSeriesOrders(true);
@@ -322,38 +337,10 @@ export function PostFormBody({
             </FormField>
 
             {isPickerOpen && (
-                <div
-                    className="fixed inset-0 z-[120] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 sm:p-6"
-                    onClick={() => setIsPickerOpen(false)}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t("pickImageModalTitle")}
-                        className="bg-background border border-(--border-color) rounded-lg w-full max-w-5xl h-[80vh] flex flex-col shadow-xl"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between px-6 py-4 border-b border-(--border-color)">
-                            <h2 className="text-lg font-semibold">{t("pickImageModalTitle")}</h2>
-                            <button
-                                type="button"
-                                onClick={() => setIsPickerOpen(false)}
-                                className="p-1.5 rounded hover:bg-foreground/10 cursor-pointer text-foreground/60 hover:text-foreground transition-colors"
-                            >
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="flex-1 overflow-hidden p-4">
-                            <BucketManager
-                                mode="picker"
-                                onPick={(file) => {
-                                    setImageUrl(file.publicUrl);
-                                    setIsPickerOpen(false);
-                                }}
-                            />
-                        </div>
-                    </div>
-                </div>
+                <MediaPickerModal
+                    onClose={() => setIsPickerOpen(false)}
+                    onPick={(file) => setImageUrl(file.publicUrl)}
+                />
             )}
 
             <TagSelector

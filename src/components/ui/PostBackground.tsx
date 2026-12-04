@@ -2,6 +2,7 @@
 
 import { useTheme } from 'next-themes';
 import { useSiteSettings } from '@/contexts/SiteSettingsContext';
+import { useMounted } from '@/hooks';
 import PixelBlast from './PixelBlast';
 import { useEffect, useState } from 'react';
 
@@ -12,11 +13,10 @@ interface PostBackgroundProps {
 export default function PostBackground({ className = '' }: PostBackgroundProps) {
   const { accentColor } = useSiteSettings();
   const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
   const [isMobile, setIsMobile] = useState(true);
 
   useEffect(() => {
-    setMounted(true);
     const checkMobile = () => {
       const mobile = window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches;
       setIsMobile(mobile);

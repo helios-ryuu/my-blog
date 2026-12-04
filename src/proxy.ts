@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 
-const ADMIN_PAGE_PATTERNS = [/^\/admin(\/|$)/];
+const ADMIN_PAGE_PATTERNS = [/^\/admin(\/|$)/, /^\/faq\/admin(\/|$)/];
 const ADMIN_API_PATTERNS = [/^\/api\/admin(\/|$)/];
 
 function matchesAny(pathname: string, patterns: RegExp[]) {
@@ -17,7 +17,16 @@ export async function proxy(request: NextRequest) {
         return NextResponse.next();
     }
 
-    const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+    let session = null;
+    try {
+        session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+    } catch (error) {
+        console.error("Session verification error in proxy:", error);
+        if (isAdminApi) {
+            return NextResponse.json({ success: false, message: "Authentication service unavailable" }, { status: 503 });
+        }
+        return NextResponse.redirect(new URL("/auth", request.url));
+    }
 
     if (!session) {
         if (isAdminApi) {
@@ -41,6 +50,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
     matcher: [
         "/admin/:path*",
+        "/faq/admin/:path*",
         "/api/admin/:path*",
     ],
 };

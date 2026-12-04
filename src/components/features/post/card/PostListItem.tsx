@@ -1,17 +1,20 @@
 "use client";
 
 import { useCallback } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import TagList from "@/components/ui/TagList";
 import PostCardContextMenu from "./PostCardContextMenu";
 import PostCategoryBadge from "./PostCategoryBadge";
 import PostLevelBadge from "./PostLevelBadge";
 import PostTypeBadge from "./PostTypeBadge";
-import ShareQRPopup from "../share/PostShareQRPopup";
 import { usePostShareInteractions } from "@/hooks/usePostShareInteractions";
 import { startNavigationLoading } from "@/lib/navigation-loading";
 import type { PostItemProps } from "@/types/post";
 import { useTranslations } from "next-intl";
+
+const ShareQRPopup = dynamic(() => import("../share/PostShareQRPopup"), { ssr: false });
 
 export default function PostListItem({
     slug,
@@ -38,16 +41,21 @@ export default function PostListItem({
         handleCloseMenu, handleCopyLink, handleOpenQRPopup, handleCloseQRPopup, handleDownloadMarkdown,
     } = usePostShareInteractions(slug);
 
-    const handleClick = useCallback(() => {
-        if (!contextMenu) {
-            startNavigationLoading(`/post/${slug}`);
-            if (onClick) {
-                onClick();
-            } else {
-                router.push(`/post/${slug}`);
-            }
+    const handlePrefetch = useCallback(() => {
+        router.prefetch(`/post/${slug}`);
+    }, [router, slug]);
+
+    const handleLinkClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
+        if (contextMenu) {
+            e.preventDefault();
+            return;
         }
-    }, [contextMenu, onClick, router, slug]);
+        startNavigationLoading(`/post/${slug}`);
+        if (onClick) {
+            e.preventDefault();
+            onClick();
+        }
+    }, [contextMenu, onClick, slug]);
 
     const handleDragStart = (e: React.DragEvent) => {
         const fullUrl = postUrl || (typeof window !== "undefined" ? `${window.location.origin}/post/${slug}` : `/post/${slug}`);
@@ -58,25 +66,34 @@ export default function PostListItem({
 
     return (
         <>
-            <div
+            <article
                 draggable={true}
                 onDragStart={handleDragStart}
-                onClick={handleClick}
+                onMouseEnter={handlePrefetch}
                 onContextMenu={handleContextMenu}
-                onTouchStart={handleTouchStart}
+                onTouchStart={(e) => {
+                    handlePrefetch();
+                    handleTouchStart(e);
+                }}
                 onTouchMove={handleTouchMove}
                 onTouchEnd={handleTouchEnd}
                 className={`
-                    grid grid-cols-[4fr_3fr_90px_90px_120px_120px_120px] gap-4 px-4 py-2
+                    relative grid grid-cols-[4fr_3fr_90px_90px_120px_120px_120px] gap-4 px-4 py-2
                     rounded-xl border border-(--border-color) bg-(--post-card)
                     hover:border-(--border-color-hover) hover:bg-(--post-card-hover)
                     cursor-pointer transition-colors items-center select-none
-                    cursor-grab active:cursor-grabbing transition-colors items-center select-none
                     ${className}
                 `}
             >
-                <span className="text-sm font-medium truncate">{title}</span>
-                <div onClick={(e) => e.stopPropagation()}>
+                <Link
+                    href={`/post/${slug}`}
+                    prefetch={true}
+                    onClick={handleLinkClick}
+                    className="text-sm font-medium truncate after:absolute after:inset-0 after:content-[''] hover:text-accent transition-colors"
+                >
+                    {title}
+                </Link>
+                <div className="relative z-10">
                     <TagList tags={tags || []} variant="compact" className="mt-0" />
                 </div>
                 <span className="text-xs text-(--foreground-dim)">{date}</span>
@@ -88,7 +105,7 @@ export default function PostListItem({
                 <span className="w-fit">
                     {category ? <PostCategoryBadge category={category} name={categoryName} icon={categoryIcon} /> : <span className="text-xs text-foreground/40">-</span>}
                 </span>
-            </div>
+            </article>
 
             {/* Context Menu */}
             {contextMenu && (

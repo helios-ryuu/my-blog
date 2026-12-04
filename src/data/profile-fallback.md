@@ -17,16 +17,16 @@
         </a>
       </div>
       <div data-importer="socials" align="left" style="margin-top: 10px;">
-        <a href="https://www.linkedin.com/in/helios-nts/" target="_blank">
+        <a href="https://www.linkedin.com/in/helios-nts/" target="_blank" rel="noopener noreferrer">
           <img src="https://img.shields.io/static/v1?message=LinkedIn&logo=linkedin&label=&color=0077B5&logoColor=white&labelColor=&style=for-the-badge" height="20" alt="linkedin logo" />
         </a>
-        <a href="https://x.com/helios_ryuu" target="_blank">
+        <a href="https://x.com/helios_ryuu" target="_blank" rel="noopener noreferrer">
           <img src="https://img.shields.io/static/v1?message=X&logo=x&label=&color=000000&logoColor=white&labelColor=&style=for-the-badge" height="20" alt="twitter logo" />
         </a>
-        <a href="https://discord.com/users/804727436985630740/" target="_blank">
+        <a href="https://discord.com/users/804727436985630740/" target="_blank" rel="noopener noreferrer">
           <img src="https://img.shields.io/static/v1?message=Discord&logo=discord&label=&color=7289DA&logoColor=white&labelColor=&style=for-the-badge" height="20" alt="discord logo" />
         </a>
-        <a href="https://www.instagram.com/helios_innov/" target="_blank">
+        <a href="https://www.instagram.com/helios_innov/" target="_blank" rel="noopener noreferrer">
           <img src="https://img.shields.io/static/v1?message=Instagram&logo=instagram&label=&color=E4405F&logoColor=white&labelColor=&style=for-the-badge" height="20" alt="instagram logo" />
         </a>
       </div>

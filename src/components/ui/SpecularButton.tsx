@@ -5,8 +5,10 @@ import { Renderer, Program, Mesh, Triangle, Color } from "ogl";
 
 type ButtonSize = "xs" | "sm" | "md" | "lg";
 
-export interface SpecularButtonProps {
+interface SpecularButtonProps {
   children?: ReactNode;
+  as?: "button" | "span";
+  webglEnabled?: boolean;
   size?: ButtonSize;
   radius?: number;
   tint?: string;
@@ -24,7 +26,7 @@ export interface SpecularButtonProps {
   proximity?: number;
   autoAnimate?: boolean;
   disabled?: boolean;
-  onClick?: MouseEventHandler<HTMLButtonElement>;
+  onClick?: MouseEventHandler<HTMLElement>;
   className?: string;
   type?: "button" | "submit" | "reset";
   active?: boolean;
@@ -44,7 +46,7 @@ interface ShaderProps {
   autoAnimate: boolean;
 }
 
-const PAD = 20;
+const PAD = 0;
 
 const SIZES: Record<ButtonSize, string> = {
   xs: "text-[0.8rem] px-2.5 py-1.5",
@@ -113,6 +115,8 @@ void main() {
 
 const SpecularButton: React.FC<SpecularButtonProps> = ({
   children = "Get Started",
+  as = "button",
+  webglEnabled = true,
   size = "sm",
   radius = 10,
   tint = "currentColor",
@@ -135,7 +139,7 @@ const SpecularButton: React.FC<SpecularButtonProps> = ({
   type = "button",
   active = false
 }) => {
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const fxRef = useRef<HTMLSpanElement>(null);
   const propsRef = useRef<ShaderProps>({} as ShaderProps);
 
@@ -156,10 +160,17 @@ const SpecularButton: React.FC<SpecularButtonProps> = ({
   });
 
   useEffect(() => {
-    // Only run WebGL specular shine on desktop devices to preserve mobile performance
-    if (typeof window === "undefined" || window.innerWidth < 768) return;
+    // Only run WebGL specular shine on desktop devices when enabled & motion isn't reduced
+    if (
+      !webglEnabled ||
+      typeof window === "undefined" ||
+      window.innerWidth < 768 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
 
-    const btn = btnRef.current;
+    const btn = containerRef.current;
     const fx = fxRef.current;
     if (!btn || !fx) return;
 
@@ -292,35 +303,55 @@ const SpecularButton: React.FC<SpecularButtonProps> = ({
     } catch {
       // Fallback to CSS styling if WebGL initialization is unsupported
     }
-  }, [active]);
+  }, [active, webglEnabled]);
 
-  return (
-    <button
-      ref={btnRef}
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      className={`relative m-0 inline-flex cursor-pointer items-center justify-center overflow-hidden border-none font-medium leading-none tracking-[0.01em] outline-none transition-all duration-150 active:scale-[0.97] disabled:cursor-default disabled:opacity-55 disabled:active:scale-100 ${SIZES[size] || SIZES.sm} ${className}`}
-      style={
-        {
-          borderRadius: `${radius}px`,
-          backgroundColor: active
-            ? "color-mix(in srgb, var(--accent) 18%, transparent)"
-            : `color-mix(in srgb, ${tint} calc(${tintOpacity} * 100%), transparent)`,
-          border: active
-            ? "1px solid color-mix(in srgb, var(--accent) 35%, transparent)"
-            : "1px solid color-mix(in srgb, var(--border-color, currentColor) 25%, transparent)",
-          backdropFilter: blur > 0 ? `blur(${blur}px)` : undefined,
-          color: active ? "var(--accent)" : textColor
-        } as CSSProperties
-      }
-    >
+  const sharedClassName = `relative m-0 inline-flex cursor-pointer items-center justify-center overflow-hidden border-none font-medium leading-none tracking-[0.01em] outline-none transition-transform duration-150 active:scale-[0.97] disabled:cursor-default disabled:opacity-55 disabled:active:scale-100 ${SIZES[size] || SIZES.sm} ${className}`;
+  const sharedStyle = {
+    borderRadius: `${radius}px`,
+    backgroundColor: active
+      ? "color-mix(in srgb, var(--accent) 18%, transparent)"
+      : `color-mix(in srgb, ${tint} calc(${tintOpacity} * 100%), transparent)`,
+    border: active
+      ? "1px solid color-mix(in srgb, var(--accent) 35%, transparent)"
+      : "1px solid color-mix(in srgb, var(--border-color) 40%, transparent)",
+    backdropFilter: blur > 0 ? `blur(${blur}px)` : undefined,
+    color: active ? "var(--accent)" : textColor
+  } as CSSProperties;
+
+  const innerContent = (
+    <>
       <span
         ref={fxRef}
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-5 z-[1] [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full"
+        className="pointer-events-none absolute inset-0 z-[1] overflow-hidden rounded-[inherit] [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full"
       />
       <span className="relative z-[2] flex items-center gap-2">{children}</span>
+    </>
+  );
+
+  if (as === "span") {
+    return (
+      <span
+        ref={(el) => { containerRef.current = el; }}
+        onClick={onClick}
+        className={sharedClassName}
+        style={sharedStyle}
+      >
+        {innerContent}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      ref={(el) => { containerRef.current = el; }}
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      className={sharedClassName}
+      style={sharedStyle}
+    >
+      {innerContent}
     </button>
   );
 };

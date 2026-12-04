@@ -3,20 +3,20 @@ import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { createSupabasePublicClient, hasSupabasePublicConfig } from "@/lib/supabase/public";
 import { listPosts } from "@/lib/posts-db";
 import { PostCard } from "@/components/features/post";
 import PageHeader from "@/components/layout/PageHeader";
-import { listCategories } from "@/lib/categories-db";
+import { getCachedCategories } from "@/lib/categories-db";
+import { toIsoDate } from "@/lib/format";
 
 interface Props {
     params: Promise<{ slug: string }>;
 }
 
-export const dynamic = "force-dynamic";
-
 const getCachedTagPosts = unstable_cache(
     async (slug: string) => {
+        if (!hasSupabasePublicConfig()) return null;
         const supabase = createSupabasePublicClient();
         const { data: tagRow } = await supabase
             .from("tag")
@@ -25,8 +25,8 @@ const getCachedTagPosts = unstable_cache(
             .maybeSingle();
         if (!tagRow) return null;
         const [{ items }, categories] = await Promise.all([
-            listPosts(supabase, { tag: slug, publishedOnly: true, pageSize: 50 }),
-            listCategories(supabase),
+            listPosts(supabase, { tagId: (tagRow as { id: number }).id, publishedOnly: true, pageSize: 500 }),
+            getCachedCategories(),
         ]);
         return { tag: tagRow as { id: number; name: string; slug: string }, items, categories };
     },
@@ -83,7 +83,7 @@ export default async function TagPage({ params }: Props) {
                                     image={p.image_url ?? undefined}
                                     title={p.title}
                                     description={p.description}
-                                    date={new Date(date).toISOString().split("T")[0]}
+                                    date={toIsoDate(date)}
                                     readingTime={p.reading_time}
                                     level={p.level}
                                     tags={p.tags.map((tagItem) => tagItem.name)}

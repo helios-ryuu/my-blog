@@ -19,6 +19,8 @@ function Accordion({ items }: { items: FAQItem[] }) {
                 <div key={i}>
                     <button
                         type="button"
+                        aria-expanded={open === i}
+                        aria-controls={`faq-panel-${i}`}
                         onClick={() => setOpen(open === i ? null : i)}
                         className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-medium hover:bg-foreground/5 transition-colors cursor-pointer"
                     >
@@ -30,7 +32,7 @@ function Accordion({ items }: { items: FAQItem[] }) {
                         )}
                     </button>
                     {open === i && (
-                        <div className="px-4 pb-4 text-sm text-foreground/74 leading-relaxed border-t border-(--border-color) pt-3">
+                        <div id={`faq-panel-${i}`} className="px-4 pb-4 text-sm text-foreground/74 leading-relaxed border-t border-(--border-color) pt-3">
                             {item.a}
                         </div>
                     )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
     Upload,
     Trash2,
@@ -20,8 +20,10 @@ import {
     Home,
 } from "lucide-react";
 import Image from "next/image";
-import { Button } from "../common/Button";
-import { useToast } from "../../../ui/Toast";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
+import { copyToClipboard } from "@/lib/clipboard";
+import { formatLocalizedDateTime } from "@/lib/format";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useAdminCache, formatLoadedTime } from "@/contexts/AdminCacheContext";
 
@@ -47,7 +49,7 @@ interface BucketManagerProps {
     onPick?: (file: BucketEntry) => void;
 }
 
-const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"];
+const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"];
 const isImage = (name: string) => IMAGE_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
 
 function formatSize(bytes: number): string {
@@ -64,6 +66,7 @@ export default function BucketManager({
     const { showToast } = useToast();
     const t = useTranslations("admin");
     const tCommon = useTranslations("common");
+    const locale = useLocale();
     const {
         getBucketPrefixCache,
         totalBucketStats,
@@ -95,7 +98,7 @@ export default function BucketManager({
         setSelectedFile(null);
         setDeleteConfirm(null);
         setRenameState(null);
-    }, Boolean(selectedFile));
+    }, Boolean(selectedFile || deleteConfirm || renameState));
 
     const fetchEntries = useCallback(async (force = false) => {
         await loadBucketPrefix(prefix, {
@@ -194,14 +197,23 @@ export default function BucketManager({
     }
 
     async function handleRename() {
-        if (!renameState || !renameState.to.trim() || renameState.to === renameState.from) {
+        if (!renameState) {
+            setRenameState(null);
+            return;
+        }
+        const trimmedTo = renameState.to.trim();
+        if (!trimmedTo) {
             setRenameState(null);
             return;
         }
         // Preserve folder prefix on rename if user typed only a filename.
         const slashIdx = renameState.from.lastIndexOf("/");
         const folderPrefix = slashIdx >= 0 ? renameState.from.slice(0, slashIdx + 1) : "";
-        const toBase = renameState.to.includes("/") ? renameState.to : folderPrefix + renameState.to;
+        const toBase = trimmedTo.includes("/") ? trimmedTo : folderPrefix + trimmedTo;
+        if (toBase === renameState.from) {
+            setRenameState(null);
+            return;
+        }
         try {
             const res = await fetch("/api/admin/bucket", {
                 method: "PATCH",
@@ -223,11 +235,11 @@ export default function BucketManager({
     }
 
     async function copyUrl(url: string) {
-        try {
-            await navigator.clipboard.writeText(url);
+        const ok = await copyToClipboard(url);
+        if (ok) {
             setCopiedUrl(url);
             setTimeout(() => setCopiedUrl(null), 1500);
-        } catch {
+        } else {
             showToast("error", t("clipboardError"));
         }
     }
@@ -247,7 +259,11 @@ export default function BucketManager({
             <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-lg font-semibold text-foreground">{t("storageBucket")}</h2>
+                        {mode === "manage" ? (
+                            <h1 className="text-lg font-semibold text-foreground">{t("storageBucket")}</h1>
+                        ) : (
+                            <h2 className="text-lg font-semibold text-foreground">{t("storageBucket")}</h2>
+                        )}
                         <span className="rounded-sm border border-(--border-color) bg-foreground/5 px-2 py-0.5 text-xs text-foreground/60">
                             Cloudflare R2
                         </span>
@@ -268,14 +284,23 @@ export default function BucketManager({
                         >
                             {refreshLabel}
                         </Button>
-                        <label className="inline-flex items-center justify-center font-medium rounded-md transition-colors px-3 py-1.5 text-sm gap-1.5 bg-accent text-white hover:bg-accent/90 cursor-pointer">
+                        <label
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    fileInputRef.current?.click();
+                                }
+                            }}
+                            className="inline-flex items-center justify-center font-medium rounded-md transition-colors px-3 py-1.5 text-sm gap-1.5 bg-accent text-white hover:bg-accent/90 cursor-pointer"
+                        >
                             <Upload size={14} />
                             {isUploading ? t("uploading") : t("upload")}
                             <input
                                 ref={fileInputRef}
                                 type="file"
                                 multiple
-                                accept="image/*"
+                                accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
                                 onChange={handleUpload}
                                 disabled={isUploading}
                                 className="hidden"
@@ -444,62 +469,55 @@ export default function BucketManager({
                     {filteredFiles.map((file) => (
                         <div
                             key={file.path}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => setSelectedFile(file)}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    setSelectedFile(file);
-                                }
-                            }}
-                            className="w-full flex items-center gap-3 p-3 hover:bg-foreground/5 transition-colors text-left cursor-pointer"
+                            className="w-full flex items-center gap-3 p-3 hover:bg-foreground/5 transition-colors text-left"
                         >
-                            <div className="w-10 h-10 rounded-md overflow-hidden bg-foreground/5 shrink-0 flex items-center justify-center relative">
-                                {isImage(file.name) ? (
-                                    <Image
-                                        src={file.publicUrl}
-                                        alt={file.name}
-                                        fill
-                                        sizes="40px"
-                                        className="object-cover"
-                                        unoptimized
-                                    />
-                                ) : (
-                                    <FileIcon size={18} className="text-foreground/40" />
-                                )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-foreground truncate">{file.name}</p>
-                                <div className="flex items-center gap-2 text-xs text-foreground/50">
-                                    <span>{formatSize(file.size)}</span>
-                                    {file.createdAt && (
-                                        <>
-                                            <span>•</span>
-                                            <span>{new Date(file.createdAt).toLocaleString()}</span>
-                                        </>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedFile(file)}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                            >
+                                <div className="w-10 h-10 rounded-md overflow-hidden bg-foreground/5 shrink-0 flex items-center justify-center relative">
+                                    {isImage(file.name) ? (
+                                        <Image
+                                            src={file.publicUrl}
+                                            alt={file.name}
+                                            fill
+                                            sizes="40px"
+                                            className="object-cover"
+                                            unoptimized
+                                        />
+                                    ) : (
+                                        <FileIcon size={18} className="text-foreground/40" />
                                     )}
                                 </div>
-                            </div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-foreground truncate">{file.name}</p>
+                                    <div className="flex items-center gap-2 text-xs text-foreground/50">
+                                        <span>{formatSize(file.size)}</span>
+                                        {file.createdAt && (
+                                            <>
+                                                <span>•</span>
+                                                <span>{formatLocalizedDateTime(file.createdAt, locale)}</span>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                            </button>
                             {mode === "picker" ? (
                                 <Button
                                     size="sm"
                                     variant="primary"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        onPick?.(file);
-                                    }}
+                                    onClick={() => onPick?.(file)}
                                 >
                                     {t("useFilePicker")}
                                 </Button>
                             ) : (
                                 <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        copyUrl(file.publicUrl);
-                                    }}
+                                    type="button"
+                                    onClick={() => copyUrl(file.publicUrl)}
                                     className="p-2 rounded-md hover:bg-foreground/10 transition-colors text-foreground/50 hover:text-foreground cursor-pointer"
                                     title={t("copyUrl")}
+                                    aria-label={t("copyUrl")}
                                 >
                                     {copiedUrl === file.publicUrl ? (
                                         <Check size={16} className="text-green-500" />
@@ -524,18 +542,23 @@ export default function BucketManager({
                     }}
                 >
                     <div
-                        className="relative w-full max-w-lg p-6 rounded-xl border border-(--border-color) bg-background shadow-2xl"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={selectedFile.name}
+                        className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-xl border border-(--border-color) bg-background shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="text-lg font-semibold text-foreground truncate pr-4">{selectedFile.name}</h3>
                             <button
+                                type="button"
+                                aria-label={tCommon("close")}
                                 onClick={() => {
                                     setSelectedFile(null);
                                     setDeleteConfirm(null);
                                     setRenameState(null);
                                 }}
-                                className="p-1 text-foreground/50 hover:text-foreground"
+                                className="p-1 text-foreground/50 hover:text-foreground cursor-pointer"
                             >
                                 <X size={20} />
                             </button>

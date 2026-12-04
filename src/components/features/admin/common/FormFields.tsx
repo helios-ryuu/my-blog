@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useState, useRef, useEffect } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+
+const FormFieldContext = createContext<string | undefined>(undefined);
 
 interface FormFieldProps {
     label: string;
@@ -27,26 +28,29 @@ export function FormField({
     labelRight,
     charCount,
 }: FormFieldProps) {
+    const fieldId = useId();
     return (
-        <div className={className}>
-            <div className="flex items-center justify-between mb-1">
-                <label className="block text-sm font-medium text-foreground/70">
-                    {label} {required && "*"}
-                    {hint && <span className="text-foreground/40 ml-1">({hint})</span>}
-                </label>
-                <div className="flex items-center gap-2">
-                    {charCount && (
-                        <span className={`text-xs ${charCount.current > charCount.max ? "text-red-500" : "text-foreground/40"}`}>
-                            {charCount.current}/{charCount.max}
-                        </span>
-                    )}
-                    {labelRight}
+        <FormFieldContext.Provider value={fieldId}>
+            <div className={className}>
+                <div className="flex items-center justify-between mb-1">
+                    <label htmlFor={fieldId} className="block text-sm font-medium text-foreground/70">
+                        {label} {required && "*"}
+                        {hint && <span className="text-foreground/40 ml-1">({hint})</span>}
+                    </label>
+                    <div className="flex items-center gap-2">
+                        {charCount && (
+                            <span className={`text-xs ${charCount.current > charCount.max ? "text-red-500" : "text-foreground/40"}`}>
+                                {charCount.current}/{charCount.max}
+                            </span>
+                        )}
+                        {labelRight}
+                    </div>
                 </div>
+                {children}
+                {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
+                {warning && !error && <p className="mt-1 text-sm text-yellow-500">{warning}</p>}
             </div>
-            {children}
-            {error && <p className="mt-1 text-sm text-red-500">{error}</p>}
-            {warning && !error && <p className="mt-1 text-sm text-yellow-500">{warning}</p>}
-        </div>
+        </FormFieldContext.Provider>
     );
 }
 
@@ -56,7 +60,8 @@ interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
     restrictToPositiveInteger?: boolean;
 }
 
-export function FormInput({ hasError, hasWarning, restrictToPositiveInteger, className = "", ...props }: FormInputProps) {
+export function FormInput({ hasError, hasWarning, restrictToPositiveInteger, className = "", id, ...props }: FormInputProps) {
+    const fieldId = useContext(FormFieldContext);
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (restrictToPositiveInteger && ["+", "-", "e", "E"].includes(e.key)) {
             e.preventDefault();
@@ -67,6 +72,7 @@ export function FormInput({ hasError, hasWarning, restrictToPositiveInteger, cla
     return (
         <input
             {...props}
+            id={id ?? fieldId}
             onKeyDown={handleKeyDown}
             className={`w-full px-3 py-2 rounded-md border bg-background text-foreground text-sm focus:outline-none focus:ring-2 transition-colors ${hasError
                     ? "border-red-500 focus:ring-red-500/50"
@@ -83,10 +89,12 @@ interface FormTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaEle
     hasWarning?: boolean;
 }
 
-export function FormTextarea({ hasError, hasWarning, className = "", ...props }: FormTextareaProps) {
+export function FormTextarea({ hasError, hasWarning, className = "", id, ...props }: FormTextareaProps) {
+    const fieldId = useContext(FormFieldContext);
     return (
         <textarea
             {...props}
+            id={id ?? fieldId}
             className={`w-full px-3 py-2 rounded-md border bg-background text-foreground text-sm focus:outline-none focus:ring-2 transition-colors resize-none ${hasError
                     ? "border-red-500 focus:ring-red-500/50"
                     : hasWarning
@@ -125,6 +133,7 @@ export function FormSelectDropdown({
     name,
     disabled,
 }: FormSelectDropdownProps) {
+    const fieldId = useContext(FormFieldContext);
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -164,7 +173,10 @@ export function FormSelectDropdown({
             <input type="hidden" name={name} value={value} />
 
             <button
+                id={fieldId}
                 type="button"
+                aria-expanded={isOpen}
+                aria-haspopup="listbox"
                 onClick={() => !disabled && setIsOpen(!isOpen)}
                 disabled={disabled}
                 className={`w-full px-3 py-2 pr-10 rounded-md border bg-background text-sm text-left flex items-center justify-between transition-colors ${disabled
@@ -184,7 +196,7 @@ export function FormSelectDropdown({
             </button>
 
             {isOpen && (
-                <div className="absolute z-50 space-y-0.5 w-full mt-1 p-1 rounded-md border border-(--border-color) bg-background shadow-lg max-h-[210px] overflow-auto">
+                <div className="absolute z-[120] space-y-0.5 w-full mt-1 p-1 rounded-md border border-(--border-color) bg-background shadow-lg max-h-[210px] overflow-auto">
                     {options.map((opt) => (
                         <button
                             key={opt.value}

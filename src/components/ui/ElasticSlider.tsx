@@ -5,7 +5,7 @@ import { animate, motion, useMotionValue, useMotionValueEvent, useTransform } fr
 
 const MAX_OVERFLOW = 50;
 
-export interface ElasticSliderProps {
+interface ElasticSliderProps {
   defaultValue?: number;
   value?: number;
   startingValue?: number;
@@ -133,6 +133,35 @@ const Slider: React.FC<SliderProps> = ({
     animate(overflow, 0, { type: "spring", bounce: 0.5 });
   };
 
+  const stepAmount = isStepped ? stepSize : 1;
+
+  const updateValue = (next: number) => {
+    const clamped = Math.min(Math.max(next, startingValue), maxValue);
+    setInternalValue(clamped);
+    onChange?.(clamped);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      next = currentValue - stepAmount;
+    } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      next = currentValue + stepAmount;
+    } else if (e.key === "PageDown") {
+      next = currentValue - stepAmount * 5;
+    } else if (e.key === "PageUp") {
+      next = currentValue + stepAmount * 5;
+    } else if (e.key === "Home") {
+      next = startingValue;
+    } else if (e.key === "End") {
+      next = maxValue;
+    }
+    if (next !== null) {
+      e.preventDefault();
+      updateValue(next);
+    }
+  };
+
   const getRangePercentage = (): number => {
     const totalRange = maxValue - startingValue;
     if (totalRange === 0) return 0;
@@ -172,7 +201,14 @@ const Slider: React.FC<SliderProps> = ({
 
         <div
           ref={sliderRef}
-          className="relative flex w-full flex-grow cursor-grab active:cursor-grabbing touch-none select-none items-center py-2.5"
+          role="slider"
+          tabIndex={0}
+          aria-valuemin={startingValue}
+          aria-valuemax={maxValue}
+          aria-valuenow={Math.round(currentValue)}
+          aria-valuetext={`${Math.round(currentValue)}${unit}`}
+          onKeyDown={handleKeyDown}
+          className="relative flex w-full flex-grow cursor-grab active:cursor-grabbing touch-none select-none items-center py-2.5 rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}

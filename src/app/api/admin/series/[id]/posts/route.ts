@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiError, apiSuccess, handleRouteError, parseIdParam } from "@/lib/api-helpers";
 import { getSeriesById } from "@/lib/series-db";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
     try {

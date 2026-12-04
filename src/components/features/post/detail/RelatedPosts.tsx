@@ -15,15 +15,16 @@ export default function RelatedPosts({ posts }: RelatedPostsProps) {
     if (posts.length === 0) return null;
 
     return (
-        <aside className="sticky">
-            <h4 className="text-sm font-semibold text-foreground/70 my-4 uppercase tracking-wider">
+        <div className="sticky">
+            <h2 className="text-sm font-semibold text-foreground/70 my-4 uppercase tracking-wider">
                 {t("relatedPosts")}
-            </h4>
+            </h2>
             <div className="space-y-4">
                 {posts.slice(0, 3).map((post) => (
                     <Link
                         key={post.slug}
                         href={`/post/${post.slug}`}
+                        prefetch={true}
                         className="block group"
                     >
                         <article className="flex gap-3">
@@ -33,15 +34,16 @@ export default function RelatedPosts({ posts }: RelatedPostsProps) {
                                         src={post.image}
                                         alt={post.title}
                                         fill
+                                        sizes="64px"
                                         className="object-cover"
                                         unoptimized={shouldBypassImageOptimization(post.image)}
                                     />
                                 </div>
                             )}
                             <div className="flex-1 min-w-0">
-                                <h5 className="text-xs font-medium line-clamp-2 group-hover:text-accent transition-colors">
+                                <h3 className="text-xs font-medium line-clamp-2 group-hover:text-accent transition-colors">
                                     {post.title}
-                                </h5>
+                                </h3>
                                 <p className="text-[10px] text-foreground/50 mt-1">
                                     {post.date} · {t("readingMinutes", { count: post.readingTime })}
                                 </p>
@@ -50,6 +52,6 @@ export default function RelatedPosts({ posts }: RelatedPostsProps) {
                     </Link>
                 ))}
             </div>
-        </aside>
+        </div>
     );
 }

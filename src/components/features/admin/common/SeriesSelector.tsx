@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AdminSeries } from "@/types/admin";
 
@@ -17,6 +17,11 @@ export default function SeriesSelector({ series, value, onChange, onCreate }: Se
     const selected = series.find((item) => item.id === value) ?? null;
     const [query, setQuery] = useState(selected?.name ?? "");
     const [open, setOpen] = useState(false);
+
+    useEffect(() => {
+        if (selected?.name) setQuery(selected.name);
+        else if (value === null) setQuery("");
+    }, [selected?.name, value]);
     const options = useMemo(() => {
         const normalized = query.trim().toLowerCase();
         return series.filter((item) => !normalized

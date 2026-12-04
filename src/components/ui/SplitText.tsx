@@ -8,7 +8,7 @@ import { useGSAP } from '@gsap/react';
 
 gsap.registerPlugin(ScrollTrigger, GSAPSplitText, useGSAP);
 
-export interface SplitTextProps {
+interface SplitTextProps {
   text: string;
   className?: string;
   delay?: number;
@@ -44,7 +44,11 @@ const SplitText: React.FC<SplitTextProps> = ({
   const onCompleteRef = useRef(onLetterAnimationComplete);
   const [fontsLoaded, setFontsLoaded] = useState<boolean>(false);
 
-  // Keep callback ref updated
+  // Reset completion flag when text changes (e.g. locale switch)
+  useEffect(() => {
+    animationCompletedRef.current = false;
+  }, [text]);
+
   useEffect(() => {
     onCompleteRef.current = onLetterAnimationComplete;
   }, [onLetterAnimationComplete]);

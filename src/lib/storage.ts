@@ -7,6 +7,7 @@ import {
     S3Client,
     type GetObjectCommandOutput,
 } from "@aws-sdk/client-s3";
+import { HttpError } from "@/lib/api-helpers";
 
 export const MEDIA_BUCKET_NAME = process.env.R2_BUCKET_NAME?.trim() || "my-blog";
 const MAX_MEDIA_FILE_BYTES = 10 * 1024 * 1024;
@@ -66,7 +67,7 @@ function getR2Client(): S3Client {
 export function cleanStoragePath(path: string): string {
     const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
     if (parts.some((part) => part === "." || part === "..")) {
-        throw new Error("Invalid storage path");
+        throw new HttpError(400, "Invalid storage path");
     }
     return parts.join("/");
 }
@@ -97,10 +98,42 @@ function inferMimeType(path: string): string {
         jpeg: "image/jpeg",
         jpg: "image/jpeg",
         png: "image/png",
-        svg: "image/svg+xml",
         webp: "image/webp",
     };
     return (extension && types[extension]) || "application/octet-stream";
+}
+
+function detectImageMimeFromMagicBytes(buf: Buffer): string | null {
+    if (buf.length < 4) return null;
+
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+        return "image/png";
+    }
+    // JPEG: FF D8 FF
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+        return "image/jpeg";
+    }
+    // GIF: GIF87a / GIF89a
+    if (buf.length >= 6) {
+        const header = buf.subarray(0, 6).toString("ascii");
+        if (header === "GIF87a" || header === "GIF89a") {
+            return "image/gif";
+        }
+    }
+    // WebP: RIFF....WEBP
+    if (buf.length >= 12 && buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") {
+        return "image/webp";
+    }
+    // AVIF: ISO BMFF 'ftyp' followed by avif/avis/mif1/msf1
+    if (buf.length >= 12 && buf.subarray(4, 8).toString("ascii") === "ftyp") {
+        const brand = buf.subarray(8, 12).toString("ascii");
+        if (brand === "avif" || brand === "avis" || brand === "mif1" || brand === "msf1") {
+            return "image/avif";
+        }
+    }
+
+    return null;
 }
 
 export async function listMedia(prefix = ""): Promise<{
@@ -210,7 +243,7 @@ export async function listMediaKeys(prefix: string): Promise<string[]> {
 
 export async function createMediaFolder(path: string): Promise<string> {
     const cleanPath = cleanStoragePath(path);
-    if (!cleanPath) throw new Error("Folder path is required");
+    if (!cleanPath) throw new HttpError(400, "Folder path is required");
     await getR2Client().send(new PutObjectCommand({
         Bucket: MEDIA_BUCKET_NAME,
         Key: `${cleanPath}/.keep`,
@@ -223,9 +256,20 @@ export async function createMediaFolder(path: string): Promise<string> {
 
 export async function uploadMediaFile(file: File, prefix = ""): Promise<MediaEntry> {
     if (!ALLOWED_MEDIA_TYPES.has(file.type)) {
-        throw new Error("Only AVIF, GIF, JPEG, PNG, and WebP images are supported");
+        throw new HttpError(400, "Only AVIF, GIF, JPEG, PNG, and WebP images are supported");
     }
-    if (file.size > MAX_MEDIA_FILE_BYTES) throw new Error("Image must be 10 MB or smaller");
+    if (file.size <= 0) {
+        throw new HttpError(400, "Image file is empty");
+    }
+    if (file.size > MAX_MEDIA_FILE_BYTES) {
+        throw new HttpError(400, "Image must be 10 MB or smaller");
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const detectedMime = detectImageMimeFromMagicBytes(buffer);
+    if (!detectedMime || !ALLOWED_MEDIA_TYPES.has(detectedMime)) {
+        throw new HttpError(400, "Invalid or unsupported image file signature");
+    }
 
     const cleanPrefix = cleanStoragePath(prefix);
     const name = `${Date.now()}-${safeFileName(file.name)}`;
@@ -233,8 +277,8 @@ export async function uploadMediaFile(file: File, prefix = ""): Promise<MediaEnt
     await getR2Client().send(new PutObjectCommand({
         Bucket: MEDIA_BUCKET_NAME,
         Key: path,
-        Body: Buffer.from(await file.arrayBuffer()),
-        ContentType: file.type || inferMimeType(path),
+        Body: buffer,
+        ContentType: detectedMime,
         CacheControl: "public, max-age=31536000, immutable",
     }));
 
@@ -244,7 +288,7 @@ export async function uploadMediaFile(file: File, prefix = ""): Promise<MediaEnt
         path,
         publicUrl: getMediaUrl(path),
         size: file.size,
-        mimetype: file.type || inferMimeType(path),
+        mimetype: detectedMime,
         createdAt: now,
         updatedAt: now,
     };
@@ -276,7 +320,8 @@ async function copyMediaObject(from: string, to: string): Promise<void> {
 export async function moveMediaObject(from: string, to: string): Promise<string> {
     const source = cleanStoragePath(from);
     const destination = cleanStoragePath(to);
-    if (!source || !destination) throw new Error("Source and destination are required");
+    if (!source || !destination) throw new HttpError(400, "Source and destination are required");
+    if (source === destination) return destination;
     await copyMediaObject(source, destination);
     await deleteMediaObjects([source]);
     return destination;
@@ -285,7 +330,11 @@ export async function moveMediaObject(from: string, to: string): Promise<string>
 export async function moveMediaFolder(from: string, to: string): Promise<number> {
     const source = cleanStoragePath(from);
     const destination = cleanStoragePath(to);
-    if (!source || !destination) throw new Error("Source and destination are required");
+    if (!source || !destination) throw new HttpError(400, "Source and destination are required");
+    if (source === destination) return 0;
+    if (destination.startsWith(`${source}/`)) {
+        throw new HttpError(400, "Cannot move a folder into itself");
+    }
     const keys = await listMediaKeys(source);
     for (const key of keys) {
         await copyMediaObject(key, `${destination}/${key.slice(source.length).replace(/^\/+/, "")}`);
@@ -296,6 +345,6 @@ export async function moveMediaFolder(from: string, to: string): Promise<number>
 
 export async function getMediaObject(path: string): Promise<GetObjectCommandOutput> {
     const key = cleanStoragePath(path);
-    if (!key) throw new Error("Media path is required");
+    if (!key) throw new HttpError(400, "Media path is required");
     return getR2Client().send(new GetObjectCommand({ Bucket: MEDIA_BUCKET_NAME, Key: key }));
 }

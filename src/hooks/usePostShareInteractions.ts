@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { copyToClipboard } from "@/lib/clipboard";
 
 /**
  * Shared hook for post share interactions:
@@ -13,8 +14,16 @@ export function usePostShareInteractions(slug: string) {
     const [showQRPopup, setShowQRPopup] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
     const [postUrl, setPostUrl] = useState(`/post/${slug}`);
-    const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+    const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const touchMoved = useRef(false);
+
+    useEffect(() => {
+        return () => {
+            if (longPressTimer.current) clearTimeout(longPressTimer.current);
+            if (copyResetTimer.current) clearTimeout(copyResetTimer.current);
+        };
+    }, []);
 
     const absolutePostUrl = useCallback(() => `${window.location.origin}/post/${slug}`, [slug]);
 
@@ -25,11 +34,14 @@ export function usePostShareInteractions(slug: string) {
     }, []);
 
     const handleTouchStart = useCallback((e: React.TouchEvent) => {
+        const touch = e.touches[0];
+        if (!touch) return;
+        const { clientX, clientY } = touch;
         touchMoved.current = false;
+        if (longPressTimer.current) clearTimeout(longPressTimer.current);
         longPressTimer.current = setTimeout(() => {
             if (!touchMoved.current) {
-                const touch = e.touches[0];
-                setContextMenu({ x: touch.clientX, y: touch.clientY });
+                setContextMenu({ x: clientX, y: clientY });
             }
         }, 500);
     }, []);
@@ -38,12 +50,14 @@ export function usePostShareInteractions(slug: string) {
         touchMoved.current = true;
         if (longPressTimer.current) {
             clearTimeout(longPressTimer.current);
+            longPressTimer.current = null;
         }
     }, []);
 
     const handleTouchEnd = useCallback(() => {
         if (longPressTimer.current) {
             clearTimeout(longPressTimer.current);
+            longPressTimer.current = null;
         }
     }, []);
 
@@ -53,35 +67,14 @@ export function usePostShareInteractions(slug: string) {
     }, []);
 
     const handleCopyLink = useCallback(async () => {
-        try {
-            const url = absolutePostUrl();
-            if (navigator.clipboard && window.isSecureContext) {
-                await navigator.clipboard.writeText(url);
-            } else {
-                const textarea = document.createElement('textarea');
-                textarea.value = url;
-                textarea.style.position = 'fixed';
-                textarea.style.left = '-9999px';
-                textarea.style.top = '-9999px';
-                textarea.style.opacity = '0';
-                textarea.style.pointerEvents = 'none';
-                textarea.style.fontSize = '16px';
-                textarea.setAttribute('readonly', '');
-                document.body.appendChild(textarea);
-                textarea.select();
-                textarea.setSelectionRange(0, textarea.value.length);
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-            }
-
-            setLinkCopied(true);
-            setTimeout(() => {
-                setContextMenu(null);
-                setLinkCopied(false);
-            }, 1000);
-        } catch (err) {
-            console.error("Failed to copy link:", err);
-        }
+        const copied = await copyToClipboard(absolutePostUrl());
+        if (!copied) return;
+        setLinkCopied(true);
+        if (copyResetTimer.current) clearTimeout(copyResetTimer.current);
+        copyResetTimer.current = setTimeout(() => {
+            setContextMenu(null);
+            setLinkCopied(false);
+        }, 1000);
     }, [absolutePostUrl]);
 
     const handleOpenQRPopup = useCallback(() => {

@@ -35,6 +35,11 @@ export function useResizablePanel(initialRatio = 0.5, minRatio = 0.2) {
         return () => {
             window.removeEventListener("mousemove", handleMouseMove);
             window.removeEventListener("mouseup", handleMouseUp);
+            if (isDragging.current) {
+                isDragging.current = false;
+                document.body.style.cursor = "";
+                document.body.style.userSelect = "";
+            }
         };
     }, [minRatio]);
 

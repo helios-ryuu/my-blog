@@ -12,9 +12,16 @@ interface UserContextValue {
 
 const UserContext = createContext<UserContextValue | undefined>(undefined);
 
-export function UserProvider({ children }: { children: ReactNode }) {
-    const [user, setUser] = useState<User | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+export function UserProvider({
+    children,
+    initialUser,
+}: {
+    children: ReactNode;
+    initialUser?: User | null;
+}) {
+    const hasInitialUser = initialUser !== undefined;
+    const [user, setUser] = useState<User | null>(initialUser ?? null);
+    const [isLoading, setIsLoading] = useState(!hasInitialUser);
 
     const refresh = useCallback(async () => {
         try {
@@ -42,8 +49,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }, []);
 
     useEffect(() => {
+        if (hasInitialUser) return;
         refresh();
-    }, [refresh]);
+    }, [hasInitialUser, refresh]);
 
     return (
         <UserContext.Provider value={{ user, isLoading, refresh, logout }}>

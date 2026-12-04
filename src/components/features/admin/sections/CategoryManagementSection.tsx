@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import type { AdminCategory } from "@/types/admin";
 import CategoryForm from "../forms/CategoryForm";
 import ConfirmPopup from "../common/ConfirmPopup";
-import { Button } from "../common/Button";
+import { Button } from "@/components/ui/Button";
 
 const PAGE_SIZE = 8;
 
@@ -49,7 +49,7 @@ export default function CategoryManagementSection({
     const pageCategories = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     useEffect(() => {
-        if (!isAdvancedOpen) return;
+        if (!isAdvancedOpen || formCategory !== undefined || deleteCategory !== null) return;
         const previousOverflow = document.body.style.overflow;
         const closeOnEscape = (event: KeyboardEvent) => {
             if (event.key === "Escape") setIsAdvancedOpen(false);
@@ -60,7 +60,7 @@ export default function CategoryManagementSection({
             document.body.style.overflow = previousOverflow;
             document.removeEventListener("keydown", closeOnEscape);
         };
-    }, [isAdvancedOpen]);
+    }, [isAdvancedOpen, formCategory, deleteCategory]);
 
     async function confirmDelete() {
         if (!deleteCategory) return;
@@ -116,8 +116,8 @@ export default function CategoryManagementSection({
                 </div>
             </div>
 
-            {/* 1-Line Category Summary & Pill Row */}
-            <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-(--border-color)/80 bg-background/40 p-2.5 scrollbar-thin">
+            {/* Wrapped Category Summary & Pill Grid */}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-(--border-color)/80 bg-background/40 p-2.5">
                 <span className="shrink-0 text-xs font-semibold text-foreground/70">
                     {t("categorySummary", { count: categories.length })}:
                 </span>
@@ -142,7 +142,7 @@ export default function CategoryManagementSection({
                         >
                             {category.icon && <span className="text-xs leading-none">{category.icon}</span>}
                             <span className="font-medium">{category.name}</span>
-                            <span className="rounded-full bg-foreground/10 px-1.5 py-0.2 text-[10px] font-mono text-foreground/55 group-hover:bg-accent/20 group-hover:text-accent">
+                            <span className="rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-foreground/55 group-hover:bg-accent/20 group-hover:text-accent">
                                 {category.post_count}
                             </span>
                         </button>

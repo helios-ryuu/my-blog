@@ -53,6 +53,8 @@ export default function DataTable({ title, columns, data, isLoading }: DataTable
     return (
         <div className="border border-(--border-color) rounded-lg overflow-hidden bg-(--post-card)">
             <button
+                type="button"
+                aria-expanded={isExpanded}
                 onClick={() => setIsExpanded(!isExpanded)}
                 className="w-full flex items-center justify-between px-3 py-2 hover:bg-foreground/5 transition-colors cursor-pointer"
             >
@@ -77,17 +79,21 @@ export default function DataTable({ title, columns, data, isLoading }: DataTable
                                         {columns.map((col) => (
                                             <th
                                                 key={col.key}
-                                                onClick={() => handleSort(col.key)}
-                                                className="px-3 py-2 text-left font-medium text-foreground/70 cursor-pointer hover:text-foreground whitespace-nowrap"
+                                                aria-sort={sortKey === col.key ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+                                                className="px-3 py-2 text-left font-medium text-foreground/70 whitespace-nowrap"
                                             >
-                                                <div className="flex items-center gap-1">
-                                                    {col.label}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleSort(col.key)}
+                                                    className="flex items-center gap-1 cursor-pointer hover:text-foreground"
+                                                >
+                                                    <span>{col.label}</span>
                                                     {sortKey === col.key && (
-                                                        <span className="text-accent">
+                                                        <span className="text-accent" aria-hidden="true">
                                                             {sortDirection === "asc" ? "↑" : "↓"}
                                                         </span>
                                                     )}
-                                                </div>
+                                                </button>
                                             </th>
                                         ))}
                                     </tr>
