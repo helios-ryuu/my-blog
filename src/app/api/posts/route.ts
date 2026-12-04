@@ -11,9 +11,9 @@ import {
 import { apiSuccess, apiError, handleRouteError, HttpError } from "@/lib/api-helpers";
 
 const getCachedList = unstable_cache(
-    async (page: number, pageSize: number, tag?: string, category?: string, level?: PostLevel, type?: PostType, q?: string) => {
+    async (page: number, pageSize: number, tag?: string, category?: string, level?: PostLevel, type?: PostType) => {
         const supabase = createSupabasePublicClient();
-        return listPosts(supabase, { page, pageSize, tag, category, level, type, q, publishedOnly: true });
+        return listPosts(supabase, { page, pageSize, tag, category, level, type, publishedOnly: true });
     },
     ["public-posts"],
     { tags: ["posts"], revalidate: 60 },
@@ -43,7 +43,10 @@ export async function GET(req: NextRequest) {
         const q = sp.get("q")?.trim() || undefined;
         if (tag && tag.length > 100) throw new HttpError(400, "Tag slug is too long");
         if (q && q.length > 100) throw new HttpError(400, "Search query is too long");
-        const result = await getCachedList(page, pageSize, tag, category, level, type, q);
+
+        const result = q
+            ? await listPosts(createSupabasePublicClient(), { page, pageSize, tag, category, level, type, q, publishedOnly: true })
+            : await getCachedList(page, pageSize, tag, category, level, type);
         return apiSuccess(result);
     } catch (err) {
         return handleRouteError(err);

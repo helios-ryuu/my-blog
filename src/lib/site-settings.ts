@@ -4,6 +4,7 @@ import { createSupabasePublicClient, hasSupabasePublicConfig } from "@/lib/supab
 import { ACCENT_COLOR_PATTERN, DEFAULT_ACCENT_COLOR, BannerConfig, DEFAULT_BANNER_CONFIG } from "@/config/site";
 import { DEFAULT_DOCS_CONFIG, type DocsConfig, type DocItem } from "@/data/docs-content";
 import { HttpError } from "@/lib/api-helpers";
+import { isSafeUrl, sanitizeBannerHtml } from "@/lib/sanitize-html";
 
 function normalizeAccentColor(value: unknown): string {
     return typeof value === "string" && ACCENT_COLOR_PATTERN.test(value)
@@ -52,6 +53,7 @@ export async function updateAccentColor(value: unknown): Promise<string> {
     });
     if (error) throw new Error(error.message);
     revalidateTag("site-settings", "max");
+    revalidatePath("/", "layout");
     return accentColor;
 }
 
@@ -88,20 +90,74 @@ export async function getBannerConfig(): Promise<BannerConfig> {
     return getCachedBannerConfig();
 }
 
+function validateHexColorField(value: unknown, fieldName: string): string {
+    if (typeof value !== "string" || !ACCENT_COLOR_PATTERN.test(value.trim())) {
+        throw new HttpError(400, `${fieldName} must be a six-digit hex color`);
+    }
+    return value.trim().toLowerCase();
+}
+
+function clampFiniteInt(value: unknown, fallback: number, min: number, max: number): number {
+    if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+    return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 export async function updateBannerConfig(value: Partial<BannerConfig>): Promise<BannerConfig> {
-    const supabase = createSupabaseAdminClient();
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new HttpError(400, "Invalid banner configuration");
+    }
+
     const currentConfig = await getBannerConfig();
-    const newConfig = { ...currentConfig, ...value };
-    
+    const rawContent = value.content;
+    const contentVi = typeof rawContent === "object" && rawContent !== null && typeof rawContent.vi === "string"
+        ? sanitizeBannerHtml(rawContent.vi)
+        : sanitizeBannerHtml(currentConfig.content.vi);
+    const contentEn = typeof rawContent === "object" && rawContent !== null && typeof rawContent.en === "string"
+        ? sanitizeBannerHtml(rawContent.en)
+        : sanitizeBannerHtml(currentConfig.content.en);
+
+    const rawButtonText = value.buttonText;
+    const buttonTextVi = typeof rawButtonText === "object" && rawButtonText !== null && typeof rawButtonText.vi === "string"
+        ? rawButtonText.vi.trim().slice(0, 80)
+        : currentConfig.buttonText.vi;
+    const buttonTextEn = typeof rawButtonText === "object" && rawButtonText !== null && typeof rawButtonText.en === "string"
+        ? rawButtonText.en.trim().slice(0, 80)
+        : currentConfig.buttonText.en;
+
+    const hasButton = typeof value.hasButton === "boolean" ? value.hasButton : currentConfig.hasButton;
+    const buttonLink = typeof value.buttonLink === "string" ? value.buttonLink.trim() : currentConfig.buttonLink;
+    if (hasButton && !isSafeUrl(buttonLink, { allowRelative: true })) {
+        throw new HttpError(400, "Banner buttonLink must be a safe http/https URL or relative path");
+    }
+
+    const newConfig: BannerConfig = {
+        enabled: typeof value.enabled === "boolean" ? value.enabled : currentConfig.enabled,
+        content: { vi: contentVi, en: contentEn },
+        color1: value.color1 !== undefined ? validateHexColorField(value.color1, "color1") : currentConfig.color1,
+        color2: value.color2 !== undefined ? validateHexColorField(value.color2, "color2") : currentConfig.color2,
+        color3: value.color3 !== undefined ? validateHexColorField(value.color3, "color3") : currentConfig.color3,
+        height: clampFiniteInt(value.height, currentConfig.height, 24, 120),
+        cooldownMinutes: clampFiniteInt(value.cooldownMinutes, currentConfig.cooldownMinutes, 0, 10080),
+        hasButton,
+        buttonText: { vi: buttonTextVi, en: buttonTextEn },
+        buttonLink: isSafeUrl(buttonLink, { allowRelative: true }) ? buttonLink : currentConfig.buttonLink,
+        buttonBgColor: value.buttonBgColor !== undefined ? validateHexColorField(value.buttonBgColor, "buttonBgColor") : currentConfig.buttonBgColor,
+        buttonTextColor: value.buttonTextColor !== undefined ? validateHexColorField(value.buttonTextColor, "buttonTextColor") : currentConfig.buttonTextColor,
+        buttonBorderColor: value.buttonBorderColor !== undefined ? validateHexColorField(value.buttonBorderColor, "buttonBorderColor") : currentConfig.buttonBorderColor,
+        buttonOpacity: clampFiniteInt(value.buttonOpacity, currentConfig.buttonOpacity ?? 100, 0, 100),
+    };
+
+    const supabase = createSupabaseAdminClient();
     const { error } = await supabase.from("site_settings").upsert({
         key: "banner_config",
-        value: JSON.stringify(newConfig),
+        value: newConfig,
         is_public: true,
         updated_at: new Date().toISOString(),
     });
-    
+
     if (error) throw new Error(error.message);
     revalidateTag("site-settings", "max");
+    revalidatePath("/", "layout");
     return newConfig;
 }
 
@@ -173,6 +229,7 @@ export async function updateDocsConfig(input: unknown): Promise<DocsConfig> {
         throw new HttpError(400, "Documentation must contain at least one section");
     }
 
+    const seenSlugs = new Set<string>();
     const items: DocItem[] = rawItems.map((raw, index) => {
         if (!raw || typeof raw !== "object") {
             throw new HttpError(400, `Invalid documentation item at index ${index}`);
@@ -187,6 +244,10 @@ export async function updateDocsConfig(input: unknown): Promise<DocsConfig> {
         if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
             throw new HttpError(400, `Invalid documentation slug: ${slug || "(empty)"}`);
         }
+        if (seenSlugs.has(slug)) {
+            throw new HttpError(400, `Duplicate documentation slug: ${slug}`);
+        }
+        seenSlugs.add(slug);
         if (!content.trim()) throw new HttpError(400, `Documentation content is required for "${title}"`);
 
         return {
@@ -203,7 +264,7 @@ export async function updateDocsConfig(input: unknown): Promise<DocsConfig> {
     const supabase = createSupabaseAdminClient();
     const { error } = await supabase.from("site_settings").upsert({
         key: "docs_config",
-        value: JSON.stringify(newConfig),
+        value: newConfig,
         is_public: true,
         updated_at: new Date().toISOString(),
     });

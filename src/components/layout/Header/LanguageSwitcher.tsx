@@ -45,7 +45,7 @@ export default function LanguageSwitcher() {
                 <DropdownMenu.Content
                     align="end"
                     sideOffset={6}
-                    className="z-[60] min-w-[160px] rounded-md border border-(--border-color) bg-background shadow-lg p-1"
+                    className="z-[120] min-w-[160px] rounded-md border border-(--border-color) bg-background shadow-lg p-1"
                 >
                     {LOCALES.map((loc) => {
                         const selected = loc === current;
@@ -53,7 +53,7 @@ export default function LanguageSwitcher() {
                             <DropdownMenu.Item
                                 key={loc}
                                 onSelect={() => handleSelect(loc)}
-                                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-sm rounded cursor-pointer outline-none ${
+                                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-sm rounded cursor-pointer outline-none data-[highlighted]:bg-foreground/5 ${
                                     selected
                                         ? "text-accent"
                                         : "text-foreground/80 hover:bg-foreground/5 hover:text-foreground"

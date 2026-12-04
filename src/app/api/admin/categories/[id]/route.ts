@@ -17,7 +17,7 @@ import {
 } from "@/lib/categories-db";
 import { parseCategoryPatchInput } from "@/lib/content-validation";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
     try {

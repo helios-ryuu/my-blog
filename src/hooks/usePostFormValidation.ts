@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { CHAR_LIMITS } from "@/types/admin";
 import type { PostCategory, PostLevel, PostType } from "@/types/database";
 import { useTranslations } from "next-intl";
+export { slugify } from "@/lib/slug";
 
 export interface PostFormData {
     title: string;
@@ -97,7 +98,8 @@ export function usePostFormValidation(
         }
         if (formData.post_type === "series") {
             if (!formData.series_id) errors.series_id = t("seriesRequired");
-            if (!Number.isSafeInteger(formData.series_order) || Number(formData.series_order) < 1) {
+            const order = Number(formData.series_order);
+            if (!Number.isSafeInteger(order) || order < 1 || order > 32767) {
                 errors.series_order = t("seriesOrderInvalid");
             }
         }
@@ -129,16 +131,4 @@ export function handlePostFormChange(
     } else {
         setFormData((prev) => ({ ...prev, [name]: value }));
     }
-}
-
-export function slugify(title: string): string {
-    return title
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/đ/g, "d")
-        .replace(/[^a-z0-9\s-]/g, "")
-        .trim()
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-");
 }

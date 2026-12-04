@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getPostById, updatePost, deletePost } from "@/lib/posts-db";
 import { apiSuccess, apiError, handleRouteError, HttpError, parseIdParam, revalidatePosts } from "@/lib/api-helpers";
@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         const seriesOrder = patch.series_order !== undefined ? patch.series_order : existing.series_order;
         await validateSeriesAssignment(supabase, seriesId ?? null, seriesOrder ?? null, id);
         const post = await updatePost(supabase, id, patch);
-        revalidatePosts(post.slug);
+        revalidatePosts(post.slug, existing.slug);
         return apiSuccess(post);
     } catch (err) {
         return handleRouteError(err);

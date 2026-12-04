@@ -32,9 +32,9 @@ export function TagSelector({
     return (
         <div>
             <div className="flex items-center justify-between mb-1">
-                <label className="block text-sm font-medium text-foreground/70">
-                    Tags <span className="text-foreground/40">({t("tagLimit", { count: maxTags })})</span>
-                </label>
+                <span className="block text-sm font-medium text-foreground/70">
+                    {t("fieldTags")} <span className="text-foreground/40">({t("tagLimit", { count: maxTags })})</span>
+                </span>
                 {onAddNew && (
                     <button
                         type="button"
@@ -68,6 +68,7 @@ export function TagSelector({
                         <button
                             key={tag.id}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => onToggle(tag.id)}
                             disabled={isDisabled}
                             className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm transition-colors ${isSelected

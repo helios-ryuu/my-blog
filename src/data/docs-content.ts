@@ -13,16 +13,16 @@ export interface DocsConfig {
 
 const DEFAULT_MARKDOWN_SYNTAX_MDX = `## Quy ước chung
 
-Hệ thống bài viết và tài liệu trên **Helios Space** sử dụng trình biên dịch **MDX**, mở rộng chuẩn GitHub Flavored Markdown (\`remark-gfm\`), tô màu cú pháp mã nguồn bằng **Shiki** (\`rehype-pretty-code\`) và hiển thị qua bộ thành phần tuỳ chỉnh tại \`mdx-components.tsx\`.
+Hệ thống bài viết và tài liệu trên **Helios Space** sử dụng trình biên dịch **MDX**, mở rộng chuẩn GitHub Flavored Markdown (\`remark-gfm\`), tô màu mã nguồn bằng **Shiki** (\`rehype-pretty-code\`) và hiển thị qua \`mdx-components.tsx\`.
 
-- Khi tạo bài trực tiếp trên trình soạn thảo CMS (\`/admin/posts/new\`), các thông tin như **Tiêu đề**, **Slug**, **Mô tả**, **Danh mục**, **Mức độ**, **Thời gian đọc**, **Ảnh bìa** và **Tags** được nhập ở các trường riêng biệt.
-- Khi sử dụng tính năng **Upload bài viết (.mdx)** tại trang Admin, bạn có thể khai báo khối **YAML Frontmatter** ở đầu file \`.mdx\` để hệ thống tự động điền toàn bộ thông tin và lưu thành **Bản nháp (Draft)**.
-- Chỉ các tiêu đề cấp 2 (\`##\`) và cấp 3 (\`###\`) được tự động tổng hợp vào thanh **Mục lục (Table of Contents)**.
+- Khi tạo bài trực tiếp trên trình soạn thảo CMS (\`/admin/posts/new\`), **Tiêu đề**, **Slug**, **Mô tả**, **Danh mục**, **Mức độ**, **Thời gian đọc**, **Ảnh bìa** và **Thẻ** được nhập tại các trường riêng biệt.
+- Khi dùng tính năng **Upload Post (.mdx)** tại trang Quản trị, bạn có thể đặt khối **YAML Frontmatter** ở đầu tệp \`.mdx\` để hệ thống tự động điền metadata và lưu thành **Bản nháp (Draft)**.
+- Chỉ các tiêu đề cấp 2 (\`##\`) và cấp 3 (\`###\`) được tổng hợp vào thanh **Mục lục (Table of Contents)**.
 - Không sử dụng câu lệnh \`import\` hoặc \`export\` bên trong nội dung MDX.
 
 ## Cấu trúc YAML Frontmatter (Upload .mdx)
 
-Khi chuẩn bị sẵn file \`.mdx\` ở máy cá nhân để tải lên qua nút **Upload Post** tại Admin, hãy đặt khối cấu hình sau ở đầu file (nếu bỏ trống trường nào, hệ thống sẽ tự động suy luận giá trị mặc định hợp lệ):
+Đặt khối cấu hình sau ở đầu tệp \`.mdx\` trước khi tải lên (nếu bỏ trống trường nào, hệ thống tự động suy luận giá trị mặc định hợp lệ):
 
 \`\`\`yaml
 ---
@@ -38,11 +38,11 @@ tags: ["kubernetes", "devops", "linux"]
 \`\`\`
 
 > [!TIP]
-> Bạn có thể nhấn nút **Tải Template (.mdx)** ngay tại cột trái của trang Tài liệu này hoặc trong hộp thoại **Upload Post** tại trang Quản trị để lấy file mẫu chuẩn.
+> Nhấn **Tải Template (.mdx)** ở cột trái của trang Tài liệu hoặc trong hộp thoại **Upload Post** tại trang Quản trị để lấy tệp mẫu chuẩn.
 
 ## Heading và Mục lục tự động
 
-Tiêu đề chính của bài viết đã được giao diện hiển thị ở phần mở đầu, vì vậy nội dung bài viết nên bắt đầu từ \`## Heading cấp 2\`:
+Tiêu đề chính của bài viết đã được hiển thị ở phần đầu trang, vì vậy nội dung nên bắt đầu từ \`## Heading cấp 2\`:
 
 \`\`\`md
 ## Phần 1: Kiến trúc tổng quan
@@ -50,11 +50,11 @@ Tiêu đề chính của bài viết đã được giao diện hiển thị ở 
 ### 1.1. Thành phần Control Plane
 \`\`\`
 
-ID của mỗi đề mục được tạo tự động bằng cách chuyển về chữ thường và nối bằng dấu gạch ngang \`-\`. Tránh đặt hai tiêu đề có nội dung trùng hệt nhau trong cùng một bài viết.
+ID của mỗi đề mục được tạo tự động bằng cách chuyển về chữ thường và nối bằng dấu gạch ngang \`-\`. Tránh đặt hai tiêu đề trùng hệt nhau trong cùng một bài viết.
 
 ## Định dạng văn bản & Đoạn văn
 
-Sử dụng một dòng trống để tách giữa các đoạn văn (paragraph), danh sách, bảng và khối lệnh:
+Dùng một dòng trống để tách giữa các đoạn văn, danh sách, bảng và khối lệnh:
 
 \`\`\`md
 **Chữ in đậm** để nhấn mạnh ý chính.
@@ -73,7 +73,7 @@ Kết quả hiển thị trực tiếp:
 
 ## Danh sách (Lists)
 
-Danh sách không thứ tự trên Helios Space được chuẩn hoá hiển thị bằng dấu gạch đầu dòng (\`- \`) rõ ràng:
+Danh sách không thứ tự trên Helios Space được chuẩn hóa hiển thị bằng dấu gạch đầu dòng (\`- \`) rõ ràng:
 
 \`\`\`md
 - Mục thứ nhất
@@ -81,12 +81,15 @@ Danh sách không thứ tự trên Helios Space được chuẩn hoá hiển th�
   - Mục con lồng bên trong
 \`\`\`
 
-Danh sách có thứ tự:
+Danh sách có thứ tự và Task list:
 
 \`\`\`md
 1. Khởi tạo môi trường
 2. Kiểm tra cấu hình
 3. Triển khai lên máy chủ
+
+- [x] Hoàn tất kiểm tra
+- [ ] Gắn tag phát hành
 \`\`\`
 
 ## Trích dẫn & Hộp thông báo (Alerts / Callouts)
@@ -137,7 +140,7 @@ Kết quả hiển thị của 5 loại hộp thông báo:
 
 ## Khối mã nguồn (Code Blocks)
 
-Sử dụng cặp ba dấu backtick (\`\`\`) kèm định danh ngôn ngữ của Shiki (\`ts\`, \`tsx\`, \`js\`, \`bash\`, \`sql\`, \`yaml\`, \`json\`, \`dockerfile\`, \`python\`, \`go\`...) để kích hoạt tô màu cú pháp và nút sao chép nhanh:
+Dùng cặp ba dấu backtick (\`\`\`) kèm định danh ngôn ngữ của Shiki (\`ts\`, \`tsx\`, \`js\`, \`bash\`, \`sql\`, \`yaml\`, \`json\`, \`dockerfile\`, \`python\`, \`go\`…) để tô màu cú pháp và bật nút sao chép nhanh:
 
 \`\`\`\`md
 \`\`\`ts
@@ -159,7 +162,7 @@ export function calculateReadingTime(content: string): number {
 
 ## Bảng dữ liệu (Tables)
 
-Hỗ trợ bảng theo chuẩn GitHub Flavored Markdown, tự động cuộn ngang mượt mà trên màn hình di động:
+Hỗ trợ bảng theo chuẩn GitHub Flavored Markdown, tự động cuộn ngang trên màn hình nhỏ:
 
 \`\`\`md
 | Ký hiệu | Căn lề | Công dụng |
@@ -177,13 +180,13 @@ Hỗ trợ bảng theo chuẩn GitHub Flavored Markdown, tự động cuộn nga
 
 ## Liên kết & Hình ảnh (Cloudflare R2)
 
-Ưu tiên đường dẫn tương đối (ví dụ \`/post/ten-bai-viet\`) cho liên kết nội bộ và URL đầy đủ có \`https://\` cho liên kết bên ngoài:
+Ưu tiên đường dẫn tương đối (ví dụ \`/post/ten-bai-viet\`) cho liên kết nội bộ và URL đầy đủ có \`https://\` cho liên kết bên ngoài (không bọc bare URL trong dấu \`< >\`).
 
 \`\`\`md
 [Khám phá danh sách bài viết](/post)
 \`\`\`
 
-Với hình ảnh, tải ảnh lên tại **Thư viện ảnh (\`/admin/bucket\`)** hoặc ngay trong khung soạn thảo bài viết, sau đó chèn bằng cú pháp Markdown chuẩn:
+Với hình ảnh, tải tệp lên tại **Thư viện ảnh (\`/admin/bucket\`)** hoặc chọn trực tiếp trong trình soạn thảo. Hệ thống hỗ trợ **AVIF, GIF, JPEG, PNG, WebP** (tối đa **10 MB**, kiểm tra chữ ký tệp và không nhận SVG):
 
 \`\`\`md
 ![Mô tả hình ảnh](/api/media/posts/example.webp)
@@ -191,7 +194,7 @@ Với hình ảnh, tải ảnh lên tại **Thư viện ảnh (\`/admin/bucket\`
 
 ## Thành phần MDX mở rộng (YouTube, Video & HTML)
 
-Bạn có thể nhúng trực tiếp video YouTube hoặc tệp video HTML5 trong nội dung bài viết và tài liệu:
+Nhúng trực tiếp video YouTube hoặc tệp video HTML5 trong nội dung bài viết và tài liệu:
 
 \`\`\`mdx
 <YouTube id="dQw4w9WgXcQ" title="Video hướng dẫn" />
@@ -199,7 +202,7 @@ Bạn có thể nhúng trực tiếp video YouTube hoặc tệp video HTML5 tron
 <Video src="/api/media/posts/demo.mp4" title="Video minh họa trực tiếp" />
 \`\`\`
 
-Ngoài ra, các thẻ HTML/JSX ngữ nghĩa như \`<details>\`, \`<summary>\` và \`<kbd>\` đều được hỗ trợ đầy đủ:
+Các thẻ HTML/JSX ngữ nghĩa như \`<details>\`, \`<summary>\` và \`<kbd>\` được hỗ trợ đầy đủ (chỉ dùng \`className\` thay cho \`class\` nếu viết JSX):
 
 \`\`\`mdx
 <details>
@@ -216,6 +219,15 @@ Tổ hợp phím tắt: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>
 
   Nội dung chi tiết được ẩn gọn cho tới khi người đọc mở ra.
 </details>
+
+## Danh sách kiểm tra trước khi xuất bản
+
+- Tiêu đề cấp 2 và cấp 3 là văn bản thuần, ngắn gọn và không trùng slug ID.
+- Liên kết nội bộ và liên kết ngoài mở đúng địa chỉ hợp lệ.
+- Mọi hình ảnh đều có mô tả \`alt\` và đường dẫn R2/CDN còn hoạt động.
+- Khối code có tên ngôn ngữ hợp lệ và đóng đủ dấu backtick.
+- Thẻ JSX đóng đúng cặp và chỉ dùng component đã đăng ký (\`YouTube\`, \`Video\`).
+- Kiểm tra Preview không báo lỗi, bảng và ảnh hiển thị gọn trên mobile.
 `;
 
 export const DEFAULT_DOCS_CONFIG: DocsConfig = {
@@ -226,8 +238,7 @@ export const DEFAULT_DOCS_CONFIG: DocsConfig = {
             title: "Cú pháp Markdown & MDX",
             description: "Quy chuẩn soạn thảo bài viết, hộp thông báo, khối code Shiki, thành phần MDX và cấu trúc YAML Frontmatter trên Helios Space.",
             content: DEFAULT_MARKDOWN_SYNTAX_MDX,
-            updatedAt: "2026-10-27T00:00:00.000Z",
+            updatedAt: "2026-12-04T00:00:00.000Z",
         },
     ],
 };
-

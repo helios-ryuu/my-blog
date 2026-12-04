@@ -1,29 +1,37 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getAllPostsMeta, getAllTags } from "@/lib/posts";
 import { PostListClient } from "@/components/features/post";
 import { unstable_cache } from "next/cache";
-import { listCategories } from "@/lib/categories-db";
-import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { getCachedCategories } from "@/lib/categories-db";
 import PageHeader from "@/components/layout/PageHeader";
 
-// Cache post list data
 const getCachedPostsData = unstable_cache(
     async () => {
         const [posts, allTags, allCategories] = await Promise.all([
             getAllPostsMeta(),
             getAllTags(),
-            listCategories(createSupabasePublicClient()),
+            getCachedCategories(),
         ]);
         return { posts, allTags, allCategories };
     },
     ["post-list"],
-    { revalidate: 60, tags: ["posts", "categories"] }
+    { revalidate: 60, tags: ["posts", "categories", "tags"] }
 );
 
-export default async function PostPage() {
-    const { posts, allTags, allCategories } = await getCachedPostsData();
+export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("post");
+    return {
+        title: t("postLabel"),
+    };
+}
+
+export default async function PostPage() {
+    const [{ posts, allTags, allCategories }, t] = await Promise.all([
+        getCachedPostsData(),
+        getTranslations("post"),
+    ]);
 
     return (
         <div className="relative min-h-screen w-full px-3 pb-4 md:px-18">
@@ -41,10 +49,6 @@ export default async function PostPage() {
                         allCategories={allCategories}
                     />
                 </Suspense>
-
-                {posts.length === 0 && (
-                    <p className="mt-6 text-foreground/50">{t("emptyState")}</p>
-                )}
             </div>
         </div>
     );

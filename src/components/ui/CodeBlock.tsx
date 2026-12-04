@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { Clipboard, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { copyToClipboard } from "@/lib/clipboard";
 
 interface CodeBlockProps {
     children: React.ReactNode;
@@ -21,33 +22,10 @@ export default function CodeBlock({ children, className, ...props }: CodeBlockPr
         'code';
 
     const handleCopy = async () => {
-        const text = preRef.current?.textContent || '';
-
-        try {
-            // Modern clipboard API (not available on all iOS browsers in non-HTTPS)
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(text);
-            } else {
-                // Fallback: create temporary textarea and copy
-                const textarea = document.createElement('textarea');
-                textarea.value = text;
-                textarea.style.position = 'fixed';
-                textarea.style.left = '-9999px';
-                textarea.style.top = '-9999px';
-                textarea.style.opacity = '0';
-                textarea.style.pointerEvents = 'none';
-                textarea.style.fontSize = '16px'; // Prevent iOS zoom
-                textarea.setAttribute('readonly', ''); // Prevent keyboard on iOS
-                document.body.appendChild(textarea);
-                textarea.select();
-                textarea.setSelectionRange(0, textarea.value.length); // For iOS
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-            }
+        const text = preRef.current?.textContent || "";
+        if (await copyToClipboard(text)) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
-        } catch (err) {
-            console.error('Failed to copy:', err);
         }
     };
 
@@ -59,9 +37,11 @@ export default function CodeBlock({ children, className, ...props }: CodeBlockPr
                     {language}
                 </span>
                 <button
+                    type="button"
                     onClick={handleCopy}
                     className="p-1.5 rounded hover:bg-white/10 text-gray-400 hover:text-gray-200 cursor-pointer"
                     title={t("copy")}
+                    aria-label={copied ? t("copied") : t("copy")}
                 >
                     {copied ? (
                         <Check className="w-4 h-4 text-accent" />

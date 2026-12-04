@@ -1,45 +1,53 @@
 import { getMediaObject } from "@/lib/storage";
+import { createMediaStreamResponse, r2ErrorStatus } from "@/lib/media-response";
 
 export const runtime = "nodejs";
-
-function errorStatus(error: unknown): number {
-    return (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode === 404
-        ? 404
-        : 500;
-}
 
 export async function GET(request: Request) {
     const source = new URL(request.url).searchParams.get("url");
     const publicBaseUrl = process.env.R2_PUBLIC_URL?.trim();
     if (!source || !publicBaseUrl) return new Response("Media not found", { status: 404 });
 
+    let sourceUrl: URL;
+    let publicUrl: URL;
     try {
-        const sourceUrl = new URL(source);
-        const publicUrl = new URL(publicBaseUrl);
-        if (sourceUrl.protocol !== "https:" || sourceUrl.origin !== publicUrl.origin) {
+        sourceUrl = new URL(source);
+        publicUrl = new URL(publicBaseUrl);
+    } catch {
+        return new Response("Invalid media URL", { status: 400 });
+    }
+
+    if (sourceUrl.protocol !== "https:" || sourceUrl.origin !== publicUrl.origin) {
+        return new Response("Media not found", { status: 404 });
+    }
+
+    const basePath = publicUrl.pathname.replace(/\/+$/, "");
+    let rawPathname = sourceUrl.pathname;
+    if (basePath && basePath !== "/") {
+        if (rawPathname !== basePath && !rawPathname.startsWith(`${basePath}/`)) {
             return new Response("Media not found", { status: 404 });
         }
+        rawPathname = rawPathname.slice(basePath.length);
+    }
 
-        const key = sourceUrl.pathname
+    let key: string;
+    try {
+        key = rawPathname
             .split("/")
             .filter(Boolean)
             .map(decodeURIComponent)
             .join("/");
+    } catch {
+        return new Response("Invalid media path encoding", { status: 400 });
+    }
+
+    if (!key) return new Response("Media not found", { status: 404 });
+
+    try {
         const object = await getMediaObject(key);
-        if (!object.Body) return new Response("Media not found", { status: 404 });
-
-        const headers = new Headers({
-            "Cache-Control": object.CacheControl || "public, max-age=3600, stale-while-revalidate=86400",
-            "Content-Type": object.ContentType || "application/octet-stream",
-            "X-Content-Type-Options": "nosniff",
-        });
-        if (object.ContentLength !== undefined) headers.set("Content-Length", String(object.ContentLength));
-        if (object.ETag) headers.set("ETag", object.ETag);
-        if (object.LastModified) headers.set("Last-Modified", object.LastModified.toUTCString());
-
-        return new Response(object.Body.transformToWebStream(), { headers });
+        return createMediaStreamResponse(object);
     } catch (error) {
-        const status = errorStatus(error);
+        const status = r2ErrorStatus(error);
         return new Response(status === 404 ? "Media not found" : "Unable to load media", { status });
     }
 }

@@ -3,14 +3,16 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BookOpen, Clock, Download, FileCode2, Pencil } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import TableOfContents from "@/components/features/post/detail/TableOfContents";
 import { downloadMdxTemplate } from "@/lib/mdx-frontmatter";
+import { formatLocalizedDate } from "@/lib/format";
 import { useUser } from "@/contexts/UserContext";
-import { useAdminCache } from "@/contexts/AdminCacheContext";
 import type { DocItem } from "@/data/docs-content";
+import type { TocItem } from "@/lib/toc";
 
 export interface RenderedDocSection extends DocItem {
+    headings: TocItem[];
     renderedContent: ReactNode;
 }
 
@@ -20,16 +22,22 @@ interface DocsPageProps {
 
 export default function DocsPage({ sections }: DocsPageProps) {
     const t = useTranslations("docs");
+    const locale = useLocale();
     const { user } = useUser();
-    const { setPendingDocsEditorSlug } = useAdminCache();
     const isAdmin = user?.role === "admin";
     const [activeSlug, setActiveSlug] = useState<string>(() => sections[0]?.slug ?? "");
 
     const activeSection = sections.find((s) => s.slug === activeSlug) ?? sections[0];
 
     if (!activeSection) {
-        return null;
+        return (
+            <div className="mx-auto max-w-2xl px-4 py-20 text-center text-sm text-foreground/60">
+                {t("emptyState")}
+            </div>
+        );
     }
+
+    const editHref = `/admin?editDocs=${encodeURIComponent(activeSection.slug)}`;
 
     return (
         <div className="flex flex-col w-full bg-background">
@@ -38,9 +46,10 @@ export default function DocsPage({ sections }: DocsPageProps) {
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                     <BookOpen size={15} className="text-accent shrink-0" />
                     <select
+                        aria-label={t("topicsHeader")}
                         value={activeSection.slug}
                         onChange={(e) => setActiveSlug(e.target.value)}
-                        className="h-8 min-w-0 flex-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground outline-none focus:border-accent"
+                        className="h-8 min-w-0 flex-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground focus-visible:border-accent"
                     >
                         {sections.map((sec, idx) => (
                             <option key={sec.id || sec.slug} value={sec.slug}>
@@ -49,14 +58,25 @@ export default function DocsPage({ sections }: DocsPageProps) {
                         ))}
                     </select>
                 </div>
-                <button
-                    type="button"
-                    onClick={() => downloadMdxTemplate("post-template.mdx")}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-accent/40 bg-accent/10 px-2.5 text-xs font-medium text-accent hover:bg-accent/20 transition-colors cursor-pointer shrink-0"
-                >
-                    <Download size={13} />
-                    <span>{t("downloadTemplate")}</span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                    {isAdmin && (
+                        <Link
+                            href={editHref}
+                            className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground/80 hover:border-accent hover:text-accent transition-colors"
+                        >
+                            <Pencil size={12} />
+                            <span>{t("editShort")}</span>
+                        </Link>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => downloadMdxTemplate("post-template.mdx")}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-accent/40 bg-accent/10 px-2.5 text-xs font-medium text-accent hover:bg-accent/20 transition-colors cursor-pointer shrink-0"
+                    >
+                        <Download size={13} />
+                        <span>{t("downloadTemplate")}</span>
+                    </button>
+                </div>
             </div>
 
             <div className="flex gap-2 px-4 md:px-0 max-w-dvw mx-auto w-full bg-background">
@@ -74,7 +94,7 @@ export default function DocsPage({ sections }: DocsPageProps) {
                                 </p>
                             </div>
 
-                            <nav className="space-y-1">
+                            <nav aria-label={t("topicsHeader")} className="space-y-1">
                                 <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-foreground/45">
                                     {t("topicsHeader")}
                                 </p>
@@ -133,8 +153,7 @@ export default function DocsPage({ sections }: DocsPageProps) {
 
                             {isAdmin && (
                                 <Link
-                                    href={`/admin?editDocs=${encodeURIComponent(activeSection.slug)}`}
-                                    onClick={() => setPendingDocsEditorSlug(activeSection.slug)}
+                                    href={editHref}
                                     className="w-full inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-(--border-color) bg-background px-3 text-xs font-medium text-foreground/75 hover:border-accent hover:text-accent transition-colors"
                                 >
                                     <Pencil size={12} />
@@ -156,7 +175,7 @@ export default function DocsPage({ sections }: DocsPageProps) {
                                 <span className="inline-flex items-center gap-1 text-xs text-foreground/50">
                                     <Clock size={12} />
                                     {t("lastUpdated", {
-                                        date: new Date(activeSection.updatedAt).toLocaleDateString(),
+                                        date: formatLocalizedDate(activeSection.updatedAt, locale),
                                     })}
                                 </span>
                             )}
@@ -172,7 +191,7 @@ export default function DocsPage({ sections }: DocsPageProps) {
                         )}
                     </header>
 
-                    <div className="prose prose-lg dark:prose-invert max-w-none pb-12">
+                    <div className="prose prose-lg max-w-none pb-12">
                         {activeSection.renderedContent}
                     </div>
                 </article>
@@ -180,7 +199,7 @@ export default function DocsPage({ sections }: DocsPageProps) {
                 {/* Right Sidebar: Table of Contents */}
                 <aside className="hidden xl:block w-68 flex-none border-l border-(--border-color) bg-background">
                     <div className="sticky top-0 h-[calc(100vh-6rem)] overflow-hidden">
-                        <TableOfContents content={activeSection.content} />
+                        <TableOfContents headings={activeSection.headings} content={activeSection.content} />
                     </div>
                 </aside>
             </div>

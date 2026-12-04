@@ -1,37 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, Eye, FileEdit, Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Check, Eye, FileEdit, FilePlus2, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import AddTagForm from "./AddTagForm";
-import { FormMessage } from "../common/FormFields";
-import { Button } from "../common/Button";
+import { useTranslations } from "next-intl";
+import TagForm from "./TagForm";
+import SeriesForm from "./SeriesForm";
 import { PostFormBody } from "./PostFormBody";
+import { FormMessage } from "../common/FormFields";
 import { PostPreviewPanel } from "../common/PostPreviewPanel";
+import { Button } from "@/components/ui/Button";
 import { usePostForm } from "@/hooks/usePostForm";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
-import { useTranslations } from "next-intl";
-import SeriesForm from "./SeriesForm";
 
-interface EditPostFormProps {
-    postId: number;
+interface PostEditorModalProps {
+    mode: "create" | "edit";
+    postId?: number;
     onClose?: () => void;
     onSuccess?: (post: { id: number; slug: string }) => void;
     onShowToast?: (type: "success" | "error" | "info" | "warning", message: string) => void;
+    existingTitles?: string[];
     existingSlugs?: string[];
 }
 
-export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, existingSlugs = [] }: EditPostFormProps) {
+export default function PostEditorModal({
+    mode,
+    postId,
+    onClose,
+    onSuccess,
+    onShowToast,
+    existingTitles = [],
+    existingSlugs = [],
+}: PostEditorModalProps) {
     const t = useTranslations("admin");
     const tCommon = useTranslations("common");
     const router = useRouter();
+    const isEdit = mode === "edit";
+    const formDomId = isEdit ? "edit-post-modal-form" : "add-post-modal-form";
+
     const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
     const [showAddTag, setShowAddTag] = useState(false);
     const [showAddSeries, setShowAddSeries] = useState(false);
+    const [hasChildOverlay, setHasChildOverlay] = useState(false);
     const { ratio, containerRef, handleMouseDown } = useResizablePanel(0.5, 0.25);
+
     const form = usePostForm({
-        mode: "edit",
+        mode,
         postId,
+        existingTitles,
         existingSlugs,
         onShowToast,
         onSuccess,
@@ -58,45 +74,51 @@ export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, 
         submit,
     } = form;
 
-    const handleClose = () => {
+    const handleClose = useCallback(() => {
         if (onClose) {
             onClose();
         } else {
             router.push("/admin");
         }
-    };
+    }, [onClose, router]);
 
     useEffect(() => {
         function onKeyDown(e: KeyboardEvent) {
-            if (e.key === "Escape" && !showAddTag && !showAddSeries) {
+            if (e.key === "Escape" && !showAddTag && !showAddSeries && !hasChildOverlay && !isLoading) {
                 handleClose();
             }
         }
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    });
+    }, [handleClose, hasChildOverlay, isLoading, showAddSeries, showAddTag]);
+
+    const dialogLabel = isEdit ? t("editPostTitle") : t("addNewPost");
 
     return (
         <div className="fixed inset-0 z-[105] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4">
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label={t("editPostTitle")}
+                aria-label={dialogLabel}
                 className="flex h-[calc(100dvh-16px)] sm:h-[calc(100dvh-32px)] w-full max-w-[1760px] flex-col overflow-hidden rounded-xl border border-(--border-color) bg-background shadow-2xl"
             >
                 {/* Top Header Bar */}
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-(--border-color) bg-foreground/[0.02] px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
-                            <FileEdit size={17} />
+                            {isEdit ? <FileEdit size={17} /> : <FilePlus2 size={17} />}
                         </div>
                         <h2 className="text-sm sm:text-base font-semibold text-foreground truncate">
-                            {t("editPostTitle")}
+                            {dialogLabel}
                         </h2>
-                        <div className="h-4 w-px bg-(--border-color)" />
-                        <span className="inline-flex h-7 items-center rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-mono text-foreground/65 truncate max-w-[260px] sm:max-w-[360px]">
-                            {formData.slug ? `/post/${formData.slug}` : `#${postId}`}
-                        </span>
+                        {(formData.slug || (isEdit && postId)) && (
+                            <>
+                                <div className="h-4 w-px bg-(--border-color)" />
+                                <span className="inline-flex h-7 items-center rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-mono text-foreground/65 truncate max-w-[260px] sm:max-w-[360px]">
+                                    {formData.slug ? `/post/${formData.slug}` : `#${postId}`}
+                                </span>
+                            </>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -133,15 +155,15 @@ export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, 
                         </Button>
                         <Button
                             type="submit"
-                            form="edit-post-modal-form"
+                            form={formDomId}
                             variant="primary"
                             size="sm"
                             isLoading={isLoading}
-                            loadingText={t("savingChanges")}
-                            disabled={isFetching || validation.hasValidationErrors}
+                            loadingText={isEdit ? t("savingChanges") : t("creatingPost")}
+                            disabled={isFetching || (submitted && validation.hasValidationErrors)}
                             icon={isLoading ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                         >
-                            {t("saveChanges")}
+                            {isEdit ? t("saveChanges") : t("createPostBtn")}
                         </Button>
                         <button
                             type="button"
@@ -163,7 +185,7 @@ export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, 
                 ) : (
                     <div ref={containerRef} className="flex min-h-0 flex-1 overflow-hidden">
                         <form
-                            id="edit-post-modal-form"
+                            id={formDomId}
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 submit();
@@ -185,9 +207,11 @@ export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, 
                                     onToggleTag={toggleTag}
                                     onAddNewTag={() => setShowAddTag(true)}
                                     onAddNewSeries={() => setShowAddSeries(true)}
+                                    onOverlayChange={setHasChildOverlay}
                                     validationErrors={validation.validationErrors}
                                     validationWarnings={validation.validationWarnings}
                                     submitted={submitted}
+                                    autoSlug={!isEdit}
                                 />
                                 {error && <FormMessage type="error" message={error} />}
                             </div>
@@ -195,8 +219,10 @@ export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, 
 
                         {/* Resizable Divider */}
                         <div
+                            role="separator"
+                            aria-orientation="vertical"
                             onMouseDown={handleMouseDown}
-                            className="hidden lg:block w-1.5 cursor-col-resize bg-(--border-color)/60 hover:bg-accent/50 active:bg-accent transition-colors shrink-0"
+                            className="hidden lg:block w-1.5 cursor-col-resize bg-(--border-color)/50 hover:bg-accent/50 active:bg-accent transition-colors shrink-0"
                         />
 
                         <PostPreviewPanel
@@ -219,27 +245,28 @@ export default function EditPostForm({ postId, onClose, onSuccess, onShowToast, 
                         />
                     </div>
                 )}
-
-                {showAddTag && (
-                    <AddTagForm
-                        onSuccess={(tag) => {
-                            setTags((prev) => [...prev, tag]);
-                            setSelectedTagIds((prev) => [...prev, tag.id]);
-                        }}
-                        onClose={() => setShowAddTag(false)}
-                    />
-                )}
-
-                {showAddSeries && (
-                    <SeriesForm
-                        onSuccess={(created) => {
-                            setSeries((previous) => [...previous, { ...created, post_count: 0 }]);
-                            setFormData((previous) => ({ ...previous, post_type: "series", series_id: created.id, series_order: 1 }));
-                        }}
-                        onClose={() => setShowAddSeries(false)}
-                    />
-                )}
             </div>
+
+            {showAddTag && (
+                <TagForm
+                    mode="create"
+                    onSuccess={(tag) => {
+                        setTags((prev) => [...prev, tag]);
+                        setSelectedTagIds((prev) => [...prev, tag.id]);
+                    }}
+                    onClose={() => setShowAddTag(false)}
+                />
+            )}
+
+            {showAddSeries && (
+                <SeriesForm
+                    onSuccess={(created) => {
+                        setSeries((previous) => [...previous, { ...created, post_count: 0 }]);
+                        setFormData((previous) => ({ ...previous, post_type: "series", series_id: created.id, series_order: 1 }));
+                    }}
+                    onClose={() => setShowAddSeries(false)}
+                />
+            )}
         </div>
     );
 }

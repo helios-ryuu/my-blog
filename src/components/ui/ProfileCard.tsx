@@ -32,7 +32,7 @@ if (typeof document !== "undefined" && !document.getElementById(KEYFRAMES_ID)) {
   document.head.appendChild(style);
 }
 
-export interface ProfileCardProps {
+interface ProfileCardProps {
   avatarUrl?: string;
   iconUrl?: string;
   grainUrl?: string;
@@ -166,7 +166,7 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
 
       const stillFar = Math.abs(targetX - currentX) > 0.05 || Math.abs(targetY - currentY) > 0.05;
 
-      if (stillFar || document.hasFocus()) {
+      if (stillFar) {
         rafId = requestAnimationFrame(step);
       } else {
         running = false;
@@ -468,7 +468,7 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
   return (
     <div
       ref={wrapRef}
-      className={`relative touch-none ${className}`.trim()}
+      className={`relative max-w-full ${enableMobileTilt ? "touch-none" : ""} ${className}`.trim()}
       style={{ perspective: "500px", transform: "translate3d(0, 0, 0.1px)", ...cardStyle } as React.CSSProperties}
     >
       {behindGlowEnabled && (
@@ -481,13 +481,14 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
           }}
         />
       )}
-      <div ref={shellRef} className="relative z-[1] group">
+      <div ref={shellRef} className="relative z-[1] group max-w-full">
         <section
-          className="grid relative overflow-hidden"
+          className="grid relative overflow-hidden max-w-full"
           style={{
             height: "80svh",
             maxHeight: "540px",
             aspectRatio: "0.718",
+            maxWidth: "100%",
             borderRadius: cardRadius,
             backgroundBlendMode: "color-dodge, normal, normal, normal",
             boxShadow:
@@ -671,6 +672,5 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
 };
 
 const ProfileCard = React.memo(ProfileCardComponent);
-export { ProfileCard };
 export default ProfileCard;
 

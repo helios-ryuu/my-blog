@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { RefreshCw, Table, Network } from "lucide-react";
 import { useTranslations } from "next-intl";
 import DataTable from "../common/DataTable";
-import { Button } from "../common/Button";
-import { useToast } from "../../../ui/Toast";
-import DatabaseErDiagram from "../database/DatabaseErDiagram";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
 import { useAdminCache, formatLoadedTime } from "@/contexts/AdminCacheContext";
+
+const DatabaseErDiagram = dynamic(() => import("../database/DatabaseErDiagram"), { ssr: false });
 
 export default function DatabaseTab() {
     const { showToast } = useToast();
@@ -41,7 +43,7 @@ export default function DatabaseTab() {
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                    <h2 className="text-lg font-semibold text-foreground">{t("database")}</h2>
+                    <h1 className="text-lg font-semibold text-foreground">{t("database")}</h1>
                     <div className="flex items-center rounded-lg border border-(--border-color) bg-foreground/5 p-0.5 text-xs">
                         <button
                             type="button"
@@ -53,7 +55,7 @@ export default function DatabaseTab() {
                             }`}
                         >
                             <Table size={13} />
-                            <span>Bảng dữ liệu</span>
+                            <span>{t("dbViewTable")}</span>
                         </button>
                         <button
                             type="button"
@@ -65,7 +67,7 @@ export default function DatabaseTab() {
                             }`}
                         >
                             <Network size={13} />
-                            <span>Sơ đồ quan hệ ER</span>
+                            <span>{t("dbViewDiagram")}</span>
                         </button>
                     </div>
                 </div>

@@ -2,19 +2,22 @@
 
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import EditPostForm from "@/components/features/admin/forms/EditPostForm";
+import { useTranslations } from "next-intl";
+import PostEditorModal from "@/components/features/admin/forms/PostEditorModal";
 import { useToast } from "@/components/ui/Toast";
 import { useAdminCache } from "@/contexts/AdminCacheContext";
 import { startNavigationLoading } from "@/lib/navigation-loading";
 
 export default function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
+    const t = useTranslations("admin");
     const router = useRouter();
     const { showToast } = useToast();
-    const { refreshAdminData } = useAdminCache();
+    const { posts: cachedPosts, refreshAdminData } = useAdminCache();
     const initialNumericId = !Number.isNaN(Number(id)) && Number(id) > 0 ? Number(id) : null;
-    const [resolvedId, setResolvedId] = useState<number | null>(initialNumericId);
-    const [isLoading, setIsLoading] = useState(() => initialNumericId === null);
+    const cachedMatch = initialNumericId === null ? cachedPosts.find((p) => p.slug === id) : undefined;
+    const [resolvedId, setResolvedId] = useState<number | null>(initialNumericId ?? cachedMatch?.id ?? null);
+    const [isLoading, setIsLoading] = useState(() => initialNumericId === null && !cachedMatch);
 
     useEffect(() => {
         if (initialNumericId !== null) {
@@ -22,14 +25,22 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
             setIsLoading(false);
             return;
         }
+        if (cachedMatch) {
+            setResolvedId(cachedMatch.id);
+            setIsLoading(false);
+            return;
+        }
 
         let isMounted = true;
-        fetch(`/api/posts/${id}`)
+        fetch(`/api/admin/posts?q=${encodeURIComponent(id)}&pageSize=20`)
             .then((res) => res.json())
             .then((json) => {
                 if (!isMounted) return;
-                if (json?.data?.id) {
-                    setResolvedId(Number(json.data.id));
+                const matched = Array.isArray(json?.data?.items)
+                    ? json.data.items.find((p: { id?: number; slug?: string }) => p.slug === id)
+                    : null;
+                if (matched?.id) {
+                    setResolvedId(Number(matched.id));
                 }
             })
             .catch(() => {})
@@ -40,7 +51,7 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
         return () => {
             isMounted = false;
         };
-    }, [id, initialNumericId]);
+    }, [id, initialNumericId, cachedMatch]);
 
     if (isLoading) {
         return (
@@ -53,22 +64,24 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
     if (!resolvedId) {
         return (
             <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-background p-4 text-center">
-                <p className="text-foreground/70">Không tìm thấy bài viết để chỉnh sửa.</p>
+                <p className="text-foreground/70">{t("postNotFoundForEdit")}</p>
                 <button
+                    type="button"
                     onClick={() => {
                         startNavigationLoading("/admin");
                         router.push("/admin");
                     }}
                     className="px-4 py-2 bg-accent text-accent-foreground rounded-lg cursor-pointer hover:opacity-90 transition-opacity text-sm font-medium"
                 >
-                    Về trang quản trị
+                    {t("backToAdmin")}
                 </button>
             </div>
         );
     }
 
     return (
-        <EditPostForm
+        <PostEditorModal
+            mode="edit"
             postId={resolvedId}
             onShowToast={showToast}
             onSuccess={() => {

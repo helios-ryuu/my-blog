@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from "lucide-react";
 
 type ToastType = "success" | "error" | "info" | "warning";
@@ -89,7 +90,11 @@ function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
     if (toasts.length === 0) return null;
 
     return (
-        <div className="fixed bottom-4 right-4 z-9999 flex flex-col gap-2 max-w-sm">
+        <div
+            aria-live="polite"
+            aria-atomic="true"
+            className="fixed bottom-4 right-4 z-9999 flex flex-col gap-2 max-w-sm"
+        >
             {toasts.map((toast) => (
                 <ToastItem key={toast.id} toast={toast} onRemove={() => onRemove(toast.id)} />
             ))}
@@ -103,6 +108,7 @@ interface ToastItemProps {
 }
 
 function ToastItem({ toast, onRemove }: ToastItemProps) {
+    const tCommon = useTranslations("common");
     const icons = {
         success: <CheckCircle size={18} />,
         error: <AlertCircle size={18} />,
@@ -119,13 +125,16 @@ function ToastItem({ toast, onRemove }: ToastItemProps) {
 
     return (
         <div
+            role={toast.type === "error" || toast.type === "warning" ? "alert" : "status"}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg border backdrop-blur-sm shadow-lg animate-slide-in ${styles[toast.type]}`}
         >
-            <span className="shrink-0">{icons[toast.type]}</span>
+            <span className="shrink-0" aria-hidden="true">{icons[toast.type]}</span>
             <p className="text-sm font-medium flex-1">{toast.message}</p>
             <button
+                type="button"
+                aria-label={tCommon("close")}
                 onClick={onRemove}
-                className="shrink-0 p-1 hover:bg-foreground/10 rounded transition-colors"
+                className="shrink-0 p-1 hover:bg-foreground/10 rounded transition-colors cursor-pointer"
             >
                 <X size={14} />
             </button>

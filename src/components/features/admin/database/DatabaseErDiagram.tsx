@@ -17,6 +17,9 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Database, Key, Link2 } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useTranslations } from "next-intl";
+import { useMounted } from "@/hooks";
 
 interface ColumnDef {
   name: string;
@@ -35,6 +38,7 @@ interface TableNodeData {
 }
 
 function TableNode({ data }: NodeProps<Node<TableNodeData>>) {
+  const t = useTranslations("admin");
   return (
     <div className="w-64 rounded-xl border border-(--border-color) bg-background/95 shadow-xl backdrop-blur-md overflow-hidden text-xs">
       <Handle
@@ -55,7 +59,7 @@ function TableNode({ data }: NodeProps<Node<TableNodeData>>) {
           <span>{data.title}</span>
         </div>
         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-mono font-semibold text-accent">
-          {data.count} rows
+          {t("dbRows", { count: data.count })}
         </span>
       </div>
 
@@ -68,12 +72,12 @@ function TableNode({ data }: NodeProps<Node<TableNodeData>>) {
           >
             <div className="flex items-center gap-1.5 truncate">
               {col.isPk ? (
-                <span title="Primary Key" className="inline-flex shrink-0">
-                  <Key className="h-3 w-3 text-amber-500" />
+                <span title={t("dbPrimaryKey")} className="inline-flex shrink-0">
+                  <Key className="h-3 w-3 text-amber-600 dark:text-amber-400" />
                 </span>
               ) : col.isFk ? (
-                <span title={`Foreign Key (${col.fkTarget})`} className="inline-flex shrink-0">
-                  <Link2 className="h-3 w-3 text-blue-400" />
+                <span title={t("dbForeignKey", { target: col.fkTarget ?? "" })} className="inline-flex shrink-0">
+                  <Link2 className="h-3 w-3 text-blue-500 dark:text-blue-400" />
                 </span>
               ) : (
                 <span className="w-3 shrink-0" />
@@ -108,6 +112,10 @@ interface DatabaseErDiagramProps {
 }
 
 export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
+  const { resolvedTheme } = useTheme();
+  const mounted = useMounted();
+  const flowThemeClass = mounted && resolvedTheme === "light" ? "light" : "dark";
+
   const initialNodes: Node<TableNodeData>[] = useMemo(
     () => [
       {
@@ -118,14 +126,14 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
           title: "post",
           count: counts.post ?? 0,
           columns: [
-            { name: "id", type: "uuid", isPk: true },
+            { name: "id", type: "bigint", isPk: true },
             { name: "title", type: "text" },
             { name: "slug", type: "text" },
             { name: "category", type: "text", isFk: true, fkTarget: "category.slug" },
             { name: "level", type: "text" },
             { name: "reading_time", type: "int" },
-            { name: "series_id", type: "uuid", isFk: true, fkTarget: "series.id" },
-            { name: "series_order", type: "int" },
+            { name: "series_id", type: "bigint", isFk: true, fkTarget: "series.id" },
+            { name: "series_order", type: "smallint" },
             { name: "published", type: "bool" },
             { name: "published_at", type: "timestamptz" },
             { name: "created_at", type: "timestamptz" },
@@ -141,7 +149,7 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
           title: "category",
           count: counts.category ?? 0,
           columns: [
-            { name: "id", type: "uuid", isPk: true },
+            { name: "id", type: "bigint", isPk: true },
             { name: "icon", type: "text" },
             { name: "name", type: "text" },
             { name: "slug", type: "text" },
@@ -160,8 +168,8 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
           title: "series",
           count: counts.series ?? 0,
           columns: [
-            { name: "id", type: "uuid", isPk: true },
-            { name: "title", type: "text" },
+            { name: "id", type: "bigint", isPk: true },
+            { name: "name", type: "text" },
             { name: "slug", type: "text" },
             { name: "description", type: "text" },
             { name: "created_at", type: "timestamptz" },
@@ -177,8 +185,8 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
           title: "post_tags",
           count: counts.post_tags ?? 0,
           columns: [
-            { name: "post_id", type: "uuid", isPk: true, isFk: true, fkTarget: "post.id" },
-            { name: "tag_id", type: "uuid", isPk: true, isFk: true, fkTarget: "tag.id" }
+            { name: "post_id", type: "bigint", isPk: true, isFk: true, fkTarget: "post.id" },
+            { name: "tag_id", type: "bigint", isPk: true, isFk: true, fkTarget: "tag.id" }
           ]
         }
       },
@@ -190,7 +198,7 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
           title: "tag",
           count: counts.tag ?? 0,
           columns: [
-            { name: "id", type: "uuid", isPk: true },
+            { name: "id", type: "bigint", isPk: true },
             { name: "name", type: "text" },
             { name: "slug", type: "text" },
             { name: "created_at", type: "timestamptz" }
@@ -282,6 +290,7 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
   return (
     <div className="h-[650px] w-full rounded-xl border border-(--border-color) bg-background/50 backdrop-blur-xs overflow-hidden shadow-inner">
       <ReactFlow
+        className={flowThemeClass}
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
@@ -291,7 +300,6 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.3}
         maxZoom={1.5}
-        colorMode="system"
         nodesDraggable={true}
         nodesConnectable={false}
         elementsSelectable={true}

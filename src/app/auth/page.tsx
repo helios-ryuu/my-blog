@@ -61,7 +61,7 @@ function AuthPageInner() {
     }
 
     return (
-        <main className="flex min-h-[calc(100vh-7rem)] items-center justify-center px-4 py-12">
+        <div className="flex min-h-[calc(100vh-7rem)] items-center justify-center px-4 py-12">
             <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-6">
                 <header>
                     <div className="mb-4 flex h-10 w-10 items-center justify-center rounded border border-accent/35 bg-accent/10 text-accent">
@@ -106,6 +106,6 @@ function AuthPageInner() {
                     {isLoading ? t("submitting") : t("submit")}
                 </button>
             </form>
-        </main>
+        </div>
     );
 }

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useTranslations } from "next-intl";
 import { useMounted } from "@/hooks";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import Shuffle from "@/components/ui/Shuffle";
 import SplitText from "@/components/ui/SplitText";
 import BorderGlow from "@/components/ui/BorderGlow";
@@ -19,10 +21,13 @@ export default function HomeHero({
     explorePostsText,
     aboutAuthorText,
 }: HomeHeroProps) {
+    const t = useTranslations("home");
     const { resolvedTheme } = useTheme();
+    const { accentColor } = useSiteSettings();
     const mounted = useMounted();
     const isLight = mounted && resolvedTheme === "light";
     const btnBg = isLight ? "#ffffff" : "#09090b";
+    const glowColors = [accentColor, "#f97316", "#fbbf24"];
 
     const scrollToPosts = () => {
         const target = document.getElementById("recent-posts");
@@ -38,7 +43,7 @@ export default function HomeHero({
                 <div className="mb-5 sm:mb-7">
                     <Shuffle
                         text="Helios Space"
-                        tag="h2"
+                        tag="h1"
                         shuffleDirection="right"
                         duration={0.35}
                         shuffleTimes={2}
@@ -68,6 +73,7 @@ export default function HomeHero({
                 <div className="mt-10 sm:mt-12 flex flex-wrap items-center justify-center gap-3.5">
                     <BorderGlow
                         backgroundColor={btnBg}
+                        colors={glowColors}
                         borderRadius={8}
                         glowRadius={25}
                         edgeSensitivity={30}
@@ -84,6 +90,7 @@ export default function HomeHero({
                     </BorderGlow>
                     <BorderGlow
                         backgroundColor={btnBg}
+                        colors={glowColors}
                         borderRadius={8}
                         glowRadius={25}
                         edgeSensitivity={30}
@@ -104,10 +111,10 @@ export default function HomeHero({
             <button
                 type="button"
                 onClick={scrollToPosts}
-                aria-label="Scroll to recent posts"
+                aria-label={t("scrollToPosts")}
                 className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-xs text-foreground/50 hover:text-accent transition-colors cursor-pointer"
             >
-                <span className="text-[11px] uppercase tracking-wider font-mono">Scroll</span>
+                <span className="text-[11px] uppercase tracking-wider font-mono">{t("scroll")}</span>
                 <ChevronDown className="h-4 w-4 animate-bounce text-accent" />
             </button>
         </section>

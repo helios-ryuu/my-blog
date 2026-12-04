@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { shouldBypassImageOptimization } from "@/lib/images";
 import TagList from "@/components/ui/TagList";
@@ -10,11 +12,12 @@ import PostCardContextMenu from "./PostCardContextMenu";
 import PostCategoryBadge from "./PostCategoryBadge";
 import PostLevelBadge from "./PostLevelBadge";
 import PostTypeBadge from "./PostTypeBadge";
-import ShareQRPopup from "../share/PostShareQRPopup";
 import { usePostShareInteractions } from "@/hooks/usePostShareInteractions";
 import { startNavigationLoading } from "@/lib/navigation-loading";
 import type { PostItemProps } from "@/types/post";
 import { useTranslations } from "next-intl";
+
+const ShareQRPopup = dynamic(() => import("../share/PostShareQRPopup"), { ssr: false });
 
 export default function PostCard({
     slug,
@@ -45,13 +48,17 @@ export default function PostCard({
         router.prefetch(`/post/${slug}`);
     }, [router, slug]);
 
-    const handleClick = useCallback(() => {
-        if (!contextMenu) {
-            startNavigationLoading(`/post/${slug}`);
-            if (onClick) onClick();
-            else router.push(`/post/${slug}`);
+    const handleLinkClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
+        if (contextMenu) {
+            e.preventDefault();
+            return;
         }
-    }, [contextMenu, onClick, router, slug]);
+        startNavigationLoading(`/post/${slug}`);
+        if (onClick) {
+            e.preventDefault();
+            onClick();
+        }
+    }, [contextMenu, onClick, slug]);
 
     const handleDragStart = (e: React.DragEvent) => {
         const fullUrl = postUrl || (typeof window !== "undefined" ? `${window.location.origin}/post/${slug}` : `/post/${slug}`);
@@ -62,10 +69,9 @@ export default function PostCard({
 
     return (
         <>
-            <div
+            <article
                 draggable={true}
                 onDragStart={handleDragStart}
-                onClick={handleClick}
                 onMouseEnter={handlePrefetch}
                 onContextMenu={handleContextMenu}
                 onTouchStart={(e) => {
@@ -77,7 +83,7 @@ export default function PostCard({
                 className={`
                     relative flex flex-col w-full p-3
                     rounded-xl border border-(--border-color) bg-(--post-card)
-                    cursor-grab active:cursor-grabbing
+                    cursor-pointer
                     hover:border-(--border-color-hover) hover:bg-(--post-card-hover)
                     active:border-accent
                     select-none
@@ -88,16 +94,9 @@ export default function PostCard({
                 <div className="flex-none">
                     {/* Image */}
                     {image && (
-                        <div className="relative w-full h-48 md:h-42 mb-4">
-                            {/* Glow layer */}
-                            <div className="absolute -inset-1 blur-xl opacity-14">
-                                <Image src={image} alt="" fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 33vw, 25vw" className="object-cover rounded-xl" unoptimized={shouldBypassImageOptimization(image)} />
-                            </div>
-                            {/* Image container */}
-                            <div className="relative w-full h-full rounded-xl overflow-hidden z-10">
-                                <Image src={image} alt={title} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 33vw, 25vw" className="object-cover" unoptimized={shouldBypassImageOptimization(image)} />
-                                <div className="absolute inset-0 bg-linear-to-t from-black/20 via-transparent to-transparent" />
-                            </div>
+                        <div className="relative w-full h-48 md:h-42 mb-4 rounded-xl overflow-hidden">
+                            <Image src={image} alt={title} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 33vw, 25vw" className="object-cover" unoptimized={shouldBypassImageOptimization(image)} />
+                            <div className="absolute inset-0 bg-linear-to-t from-black/20 via-transparent to-transparent" />
                         </div>
                     )}
 
@@ -108,9 +107,18 @@ export default function PostCard({
                         </div>
                     )}
 
-                    {/* Title */}
+                    {/* Title (stretched link for keyboard/middle-click without nested <a>) */}
                     {title && (
-                        <h2 className="font-semibold text-lg tracking-wide line-clamp-2 leading-tight">{title}</h2>
+                        <h2 className="font-semibold text-lg tracking-wide line-clamp-2 leading-tight">
+                            <Link
+                                href={`/post/${slug}`}
+                                prefetch={true}
+                                onClick={handleLinkClick}
+                                className="after:absolute after:inset-0 after:content-[''] hover:text-accent transition-colors"
+                            >
+                                {title}
+                            </Link>
+                        </h2>
                     )}
 
                     {/* Description */}
@@ -120,7 +128,7 @@ export default function PostCard({
 
                     {/* Tags */}
                     {tags && (
-                        <div className="mt-4 mb-2">
+                        <div className="mt-4 mb-2 relative z-10">
                             <TagList
                                 tags={tags}
                                 variant="compact"
@@ -146,7 +154,7 @@ export default function PostCard({
                         <PostTypeBadge type={type} order={seriesOrder} fullWidth tightPadding className="mt-2" />
                     )}
                 </div>
-            </div>
+            </article>
 
             {/* Context Menu */}
             {contextMenu && (

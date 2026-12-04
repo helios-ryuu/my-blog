@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { X, AlertTriangle, Info, Trash2 } from "lucide-react";
-import { Button } from "./Button";
+import { Button, type ButtonVariant } from "@/components/ui/Button";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 import { LucideIcon } from "lucide-react";
-import { ButtonVariant } from "./Button";
 import { useTranslations } from "next-intl";
 
 type ConfirmVariant = "info" | "warning" | "danger";
@@ -103,10 +102,12 @@ export default function ConfirmPopup({
             onClick={() => !isLoading && onCancel()}
         >
             <div
-                className={`relative w-full max-w-md mx-4 p-6 rounded-xl border ${config.borderColor} bg-background shadow-2xl`}
+                className={`relative w-full max-w-md max-h-[90vh] overflow-y-auto mx-4 p-6 rounded-xl border ${config.borderColor} bg-background shadow-2xl`}
                 onClick={(e) => e.stopPropagation()}
             >
                 <button
+                    type="button"
+                    aria-label={tCommon("close")}
                     onClick={onCancel}
                     disabled={isLoading}
                     className="absolute top-4 right-4 p-1 text-foreground/50 hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
@@ -139,11 +140,12 @@ export default function ConfirmPopup({
                 {requiresInput && (
                     <div className="mb-6">
                         <div className="mb-2">
-                            <label className="block text-sm text-foreground/60">
+                            <label htmlFor="confirm-popup-input" className="block text-sm text-foreground/60">
                                 {tDelete("typeToConfirm", { name: itemName })}
                             </label>
                         </div>
                         <input
+                            id="confirm-popup-input"
                             type="text"
                             value={confirmInput}
                             onChange={(e) => setConfirmInput(e.target.value)}

@@ -1,20 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useToast } from "@/components/ui/Toast";
 import { useAdminCache, formatLoadedTime } from "@/contexts/AdminCacheContext";
 import ManagementTab from "@/components/features/admin/tabs/ManagementTab";
-import AddPostForm from "@/components/features/admin/forms/AddPostForm";
-import AddTagForm from "@/components/features/admin/forms/AddTagForm";
 import DeletePreviewPopup from "@/components/features/admin/common/DeletePreviewPopup";
-import EditTagForm from "@/components/features/admin/forms/EditTagForm";
+import OverlayEffectsSection from "@/components/features/admin/sections/OverlayEffectsSection";
 import SiteSettingsSection from "@/components/features/admin/sections/SiteSettingsSection";
 import SeriesForm from "@/components/features/admin/forms/SeriesForm";
-import EditPostForm from "@/components/features/admin/forms/EditPostForm";
-import UploadPostModal from "@/components/features/admin/modals/UploadPostModal";
-import DocsEditorModal from "@/components/features/admin/modals/DocsEditorModal";
+import TagForm from "@/components/features/admin/forms/TagForm";
 import type { AdminSeries, AdminTag, DeleteConfirmData } from "@/types/admin";
+
+const PostEditorModal = dynamic(() => import("@/components/features/admin/forms/PostEditorModal"), { ssr: false });
+const UploadPostModal = dynamic(() => import("@/components/features/admin/modals/UploadPostModal"), { ssr: false });
+const DocsEditorModal = dynamic(() => import("@/components/features/admin/modals/DocsEditorModal"), { ssr: false });
 
 export default function AdminPage() {
     const { showToast } = useToast();
@@ -27,10 +28,7 @@ export default function AdminPage() {
         categories,
         docsConfig,
         setDocsConfig,
-        pendingDocsEditorSlug,
-        setPendingDocsEditorSlug,
-        pendingEditPostId,
-        setPendingEditPostId,
+        hasLoadedAdmin,
         isAdminLoading,
         adminLoadedAt,
         ensureAdminLoaded,
@@ -56,22 +54,6 @@ export default function AdminPage() {
     }, [ensureAdminLoaded, showToast, t]);
 
     useEffect(() => {
-        if (pendingDocsEditorSlug !== null) {
-            setDocsEditorTargetSlug(pendingDocsEditorSlug);
-            setPendingDocsEditorSlug(null);
-            if (typeof window !== "undefined" && window.location.search.includes("editDocs")) {
-                window.history.replaceState(null, "", "/admin");
-            }
-            return;
-        }
-        if (pendingEditPostId !== null) {
-            setEditPostId(pendingEditPostId);
-            setPendingEditPostId(null);
-            if (typeof window !== "undefined" && window.location.search.includes("editPost")) {
-                window.history.replaceState(null, "", "/admin");
-            }
-            return;
-        }
         if (typeof window !== "undefined") {
             const params = new URLSearchParams(window.location.search);
             const editDocsSlug = params.get("editDocs");
@@ -88,7 +70,7 @@ export default function AdminPage() {
                 window.history.replaceState(null, "", "/admin");
             }
         }
-    }, [pendingDocsEditorSlug, setPendingDocsEditorSlug, pendingEditPostId, setPendingEditPostId]);
+    }, []);
 
     async function confirmDelete() {
         if (!deleteTarget) return;
@@ -115,14 +97,14 @@ export default function AdminPage() {
     }
 
     return (
-        <div className="max-w-[1760px] w-full mx-auto px-4 md:px-8 xl:px-10 py-6 md:py-8 space-y-6">
+        <div className="max-w-[1880px] w-full mx-auto px-4 md:px-6 xl:px-6 py-6 md:py-8 space-y-6">
             <div>
                 <h1 className="text-xl font-bold uppercase tracking-wider text-foreground">{t("title")}</h1>
                 <p className="text-xs text-foreground/60 mt-1">{t("subtitle")}</p>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-15 gap-6 xl:gap-8 items-start">
-                <div className="xl:col-span-10 2xl:col-span-11 min-w-0">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 xl:gap-6 items-stretch">
+                <div className="xl:col-span-8 min-w-0">
                     <ManagementTab
                         posts={posts}
                         tags={tags}
@@ -144,8 +126,9 @@ export default function AdminPage() {
                     />
                 </div>
 
-                <div className="xl:col-span-5 2xl:col-span-4 space-y-6 min-w-0">
+                <div className="xl:col-span-4 flex flex-col gap-6 min-w-0">
                     <SiteSettingsSection />
+                    <OverlayEffectsSection />
                 </div>
             </div>
 
@@ -162,7 +145,8 @@ export default function AdminPage() {
             )}
 
             {showAddPost && (
-                <AddPostForm
+                <PostEditorModal
+                    mode="create"
                     onClose={() => setShowAddPost(false)}
                     onSuccess={() => {
                         setShowAddPost(false);
@@ -175,7 +159,8 @@ export default function AdminPage() {
             )}
 
             {editPostId !== null && (
-                <EditPostForm
+                <PostEditorModal
+                    mode="edit"
                     postId={editPostId}
                     onClose={() => setEditPostId(null)}
                     onSuccess={() => {
@@ -187,7 +172,7 @@ export default function AdminPage() {
                 />
             )}
 
-            {docsEditorTargetSlug !== null && (
+            {docsEditorTargetSlug !== null && hasLoadedAdmin && (
                 <DocsEditorModal
                     initialConfig={docsConfig}
                     initialActiveSlug={docsEditorTargetSlug || undefined}
@@ -198,14 +183,16 @@ export default function AdminPage() {
             )}
 
             {showAddTag && (
-                <AddTagForm
+                <TagForm
+                    mode="create"
                     onSuccess={() => handleRefresh()}
                     onClose={() => setShowAddTag(false)}
                 />
             )}
 
             {editTag && (
-                <EditTagForm
+                <TagForm
+                    mode="edit"
                     tag={editTag}
                     onSuccess={() => handleRefresh()}
                     onClose={() => setEditTag(null)}

@@ -1,12 +1,15 @@
 import fs from "fs";
 import path from "path";
+import { marked } from "marked";
+import { sanitizeMarkdownHtml } from "@/lib/sanitize-html";
 
 const GITHUB_README_URL = "https://raw.githubusercontent.com/helios-ryuu/helios-ryuu/main/README.md";
 
-export async function getProfileReadme(): Promise<string> {
+async function getProfileReadme(): Promise<string> {
     try {
         const res = await fetch(GITHUB_README_URL, {
             next: { revalidate: 3600 },
+            signal: AbortSignal.timeout(5000),
         });
         if (res.ok) {
             const text = await res.text();
@@ -24,5 +27,11 @@ export async function getProfileReadme(): Promise<string> {
     } catch {
         return "# Helios\n\nDevOps Engineer";
     }
+}
+
+export async function getProfileReadmeHtml(): Promise<string> {
+    const markdown = await getProfileReadme();
+    const rawHtml = await marked.parse(markdown, { gfm: true, breaks: true });
+    return sanitizeMarkdownHtml(rawHtml);
 }
 

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Edit3, Clock, Send, Loader2, Search, X, ChevronLeft, ChevronRight, BookOpen } from "lucide-react";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { formatLocalizedDate } from "@/lib/format";
 import type { AdminCategory, AdminPost } from "@/types/admin";
 import PostLevelBadge from "@/components/features/post/card/PostLevelBadge";
 import PostTypeBadge from "@/components/features/post/card/PostTypeBadge";
@@ -29,6 +30,7 @@ export default function DraftPostsSection({
 }: DraftPostsSectionProps) {
     const t = useTranslations("admin");
     const tCommon = useTranslations("common");
+    const locale = useLocale();
     const drafts = useMemo(() => posts.filter((p) => !p.published), [posts]);
     const [publishingId, setPublishingId] = useState<number | null>(null);
 
@@ -85,7 +87,7 @@ export default function DraftPostsSection({
             });
             const json = await res.json();
             if (!json.success) throw new Error(json.message || t("publishError"));
-            onShowToast?.("success", t("publishPost"));
+            onShowToast?.("success", t("publishPostSuccess"));
             onPublished?.();
         } catch (e) {
             onShowToast?.("error", e instanceof Error ? e.message : t("publishError"));
@@ -120,8 +122,8 @@ export default function DraftPostsSection({
                 </div>
             </div>
 
-            {/* 1-Line Draft Summary & Pill Row */}
-            <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-(--border-color)/80 bg-background/40 p-2.5 scrollbar-thin">
+            {/* Wrapped Draft Summary & Pill Grid */}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-(--border-color)/80 bg-background/40 p-2.5">
                 <span className="shrink-0 text-xs font-semibold text-foreground/70">
                     {t("draftSummary", { count: drafts.length })}:
                 </span>
@@ -142,14 +144,15 @@ export default function DraftPostsSection({
                             className="inline-flex shrink-0 items-center gap-2 rounded-md border border-(--border-color) bg-background px-2.5 py-1 text-xs text-foreground/85 hover:border-yellow-500/60 hover:bg-yellow-500/5 transition-all group shadow-2xs"
                         >
                             <span className="h-1.5 w-1.5 rounded-full bg-yellow-500 shrink-0" />
-                            <span
-                                className="font-medium max-w-40 truncate cursor-pointer hover:text-yellow-600 dark:hover:text-yellow-400"
+                            <button
+                                type="button"
+                                className="font-medium max-w-40 truncate cursor-pointer hover:text-yellow-600 dark:hover:text-yellow-400 text-left"
                                 onClick={() => onEditDraft(draft.id)}
                                 title={draft.title}
                             >
                                 {draft.title}
-                            </span>
-                            <span className="rounded-full bg-foreground/10 px-1.5 py-0.2 text-[10px] font-mono text-foreground/55">
+                            </button>
+                            <span className="rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-foreground/55">
                                 {categories.find((c) => c.slug === draft.category)?.name ?? draft.category}
                             </span>
                             <button
@@ -277,25 +280,28 @@ export default function DraftPostsSection({
                                                 </div>
 
                                                 <div className="min-w-0 flex-1">
-                                                    <h4
-                                                        className="font-medium text-foreground text-sm truncate cursor-pointer hover:text-yellow-600 dark:hover:text-yellow-400"
-                                                        onClick={() => {
-                                                            setIsAdvancedOpen(false);
-                                                            onEditDraft(draft.id);
-                                                        }}
-                                                    >
-                                                        {draft.title}
+                                                    <h4 className="text-sm font-medium text-foreground">
+                                                        <button
+                                                            type="button"
+                                                            className="max-w-full truncate cursor-pointer hover:text-yellow-600 dark:hover:text-yellow-400 text-left"
+                                                            onClick={() => {
+                                                                setIsAdvancedOpen(false);
+                                                                onEditDraft(draft.id);
+                                                            }}
+                                                        >
+                                                            {draft.title}
+                                                        </button>
                                                     </h4>
                                                     <div className="flex flex-wrap items-center gap-2 text-xs text-foreground/45 mt-1">
                                                         <span className="flex items-center gap-1">
                                                             <Clock size={11} />
                                                             {draft.updated_at
-                                                                ? new Date(draft.updated_at).toLocaleDateString()
+                                                                ? formatLocalizedDate(draft.updated_at, locale)
                                                                 : draft.created_at
-                                                                    ? new Date(draft.created_at).toLocaleDateString()
+                                                                    ? formatLocalizedDate(draft.created_at, locale)
                                                                     : "—"}
                                                         </span>
-                                                        <span className="px-1.5 py-0.2 rounded text-[10px] uppercase bg-foreground/10 text-foreground/60">
+                                                        <span className="px-1.5 py-0.5 rounded text-[10px] uppercase bg-foreground/10 text-foreground/60">
                                                             {categories.find((c) => c.slug === draft.category)?.name ?? draft.category}
                                                         </span>
                                                         <PostLevelBadge level={draft.level} />

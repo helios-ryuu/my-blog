@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createSupabasePublicClient, hasSupabasePublicConfig } from "@/lib/supabase/public";
 import type { AdminCategory } from "@/types/admin";
 import type { DbCategory } from "@/types/database";
 
@@ -6,7 +8,7 @@ const CATEGORY_FIELDS = "id, name, slug, icon, description, examples, display_or
 
 export type CategoryInput = Pick<DbCategory, "name" | "slug" | "icon" | "description" | "examples">;
 
-export async function listCategories(supabase: SupabaseClient): Promise<DbCategory[]> {
+async function listCategories(supabase: SupabaseClient): Promise<DbCategory[]> {
     const { data, error } = await supabase
         .from("category")
         .select(CATEGORY_FIELDS)
@@ -15,6 +17,15 @@ export async function listCategories(supabase: SupabaseClient): Promise<DbCatego
     if (error) throw new Error(error.message);
     return (data ?? []) as DbCategory[];
 }
+
+export const getCachedCategories = unstable_cache(
+    async (): Promise<DbCategory[]> => {
+        if (!hasSupabasePublicConfig()) return [];
+        return listCategories(createSupabasePublicClient());
+    },
+    ["public-categories"],
+    { revalidate: 300, tags: ["categories"] },
+);
 
 export async function listCategoriesWithPostCounts(supabase: SupabaseClient): Promise<AdminCategory[]> {
     const { data, error } = await supabase

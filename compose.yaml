@@ -9,6 +9,7 @@ services:
       - "3456:3456"
     volumes:
       - .:/app:z
+      - pnpm_store:/pnpm/store
       - node_modules:/app/node_modules
       - next_cache:/app/.next
     environment:
@@ -18,8 +19,9 @@ services:
       - CHOKIDAR_USEPOLLING=true
     env_file:
       - .env
-    command: sh -c "pnpm install && pnpm dev"
+    command: sh -c "pnpm install --frozen-lockfile --prefer-offline && pnpm dev"
 
 volumes:
+  pnpm_store:
   node_modules:
   next_cache:

@@ -45,7 +45,7 @@ const Select = forwardRef<HTMLButtonElement, SelectProps>(
 
                 <SelectPrimitive.Portal>
                     <SelectPrimitive.Content
-                        className="overflow-hidden bg-background border border-(--border-color) rounded-[10px] shadow-lg z-50 min-w-(--radix-select-trigger-width)"
+                        className="overflow-hidden bg-background border border-(--border-color) rounded-[10px] shadow-lg z-[120] min-w-(--radix-select-trigger-width)"
                         position="popper"
                         sideOffset={4}
                     >

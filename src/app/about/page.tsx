@@ -1,19 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { unstable_cache } from "next/cache";
 import PostLevelBadge from "@/components/features/post/card/PostLevelBadge";
 import { SOCIAL_LINKS } from "@/config/site";
 import { POST_LEVELS } from "@/types/database";
-import { listCategories } from "@/lib/categories-db";
-import { createSupabasePublicClient } from "@/lib/supabase/public";
+import { getCachedCategories } from "@/lib/categories-db";
 import PageHeader from "@/components/layout/PageHeader";
-
-const getCachedCategories = unstable_cache(
-    async () => listCategories(createSupabasePublicClient()),
-    ["about-categories"],
-    { revalidate: 300, tags: ["categories"] },
-);
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("about");
@@ -28,7 +20,7 @@ export default async function AboutPage() {
     ]);
 
     return (
-        <main className="mx-auto max-w-4xl px-4 py-10">
+        <div className="mx-auto max-w-4xl px-4 py-10">
             <PageHeader
                 title={t("title")}
                 description={t("subtitle")}
@@ -88,6 +80,6 @@ export default async function AboutPage() {
                     </div>
                 </section>
             </div>
-        </main>
+        </div>
     );
 }

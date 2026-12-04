@@ -2,9 +2,10 @@ import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
 import { Lexend } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import AppShell from "@/components/layout/AppShell";
-import { SITE_DESCRIPTION, SITE_NAME } from "@/config/site";
+import { SITE_NAME } from "@/config/site";
+import { getCurrentUser } from "@/lib/auth/server";
 import { getAccentColor, getBannerConfig } from "@/lib/site-settings";
 import "./globals.css";
 
@@ -15,31 +16,42 @@ const lexend = Lexend({
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3456";
+const ogImageUrl = "/assets/profile/avatar-full.jpg";
 
 export const viewport: Viewport = { viewportFit: "cover" };
 
-export const metadata: Metadata = {
-    title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
-    description: SITE_DESCRIPTION,
-    metadataBase: new URL(siteUrl),
-    openGraph: {
-        title: SITE_NAME,
-        description: SITE_DESCRIPTION,
-        url: siteUrl,
-        siteName: SITE_NAME,
-        images: [{ url: "/favicon.ico", width: 512, height: 512, alt: SITE_NAME }],
-        type: "website",
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: SITE_NAME,
-        description: SITE_DESCRIPTION,
-        images: ["/favicon.ico"],
-    },
-};
+export async function generateMetadata(): Promise<Metadata> {
+    const t = await getTranslations("common");
+    const description = t("siteDescription");
+    return {
+        title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+        description,
+        metadataBase: new URL(siteUrl),
+        openGraph: {
+            title: SITE_NAME,
+            description,
+            url: siteUrl,
+            siteName: SITE_NAME,
+            images: [{ url: ogImageUrl, width: 1200, height: 630, alt: SITE_NAME }],
+            type: "website",
+        },
+        twitter: {
+            card: "summary_large_image",
+            title: SITE_NAME,
+            description,
+            images: [ogImageUrl],
+        },
+    };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-    const [locale, messages, accentColor, bannerConfig] = await Promise.all([getLocale(), getMessages(), getAccentColor(), getBannerConfig()]);
+    const [locale, messages, accentColor, bannerConfig, initialUser] = await Promise.all([
+        getLocale(),
+        getMessages(),
+        getAccentColor(),
+        getBannerConfig(),
+        getCurrentUser(),
+    ]);
     const accentStyle = {
         "--site-accent": accentColor,
     } as CSSProperties;
@@ -48,7 +60,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <html lang={locale} suppressHydrationWarning style={accentStyle}>
             <body className={`${lexend.variable} max-h-screen antialiased`}>
                 <NextIntlClientProvider locale={locale} messages={messages}>
-                    <AppShell initialAccentColor={accentColor} initialBannerConfig={bannerConfig}>{children}</AppShell>
+                    <AppShell
+                        initialAccentColor={accentColor}
+                        initialBannerConfig={bannerConfig}
+                        initialUser={initialUser}
+                    >
+                        {children}
+                    </AppShell>
                 </NextIntlClientProvider>
             </body>
         </html>

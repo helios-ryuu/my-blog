@@ -1,9 +1,15 @@
 import { NextRequest } from "next/server";
-import { requireAdmin } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { apiSuccess, apiError, handleRouteError } from "@/lib/api-helpers";
 
 const ALLOWED_TABLES = ["post", "category", "series", "tag", "post_tags", "site_settings"] as const;
+
+function formatAdminDbError(message: string): string {
+    return /unregistered api key|invalid api key/i.test(message)
+        ? "Invalid or unregistered SUPABASE_SECRET_KEY. Update your environment variable and restart the server."
+        : "Unable to load database tables";
+}
 
 export async function GET(req: NextRequest) {
     try {
@@ -21,7 +27,10 @@ export async function GET(req: NextRequest) {
                 .from(table)
                 .select("*")
                 .limit(500);
-            if (error) return apiError(error.message, 500);
+            if (error) {
+                console.error("Failed to fetch table rows:", error);
+                return apiError(formatAdminDbError(error.message), 500);
+            }
             return apiSuccess({ table, rows: data ?? [] });
         }
 
@@ -36,7 +45,10 @@ export async function GET(req: NextRequest) {
         ]);
 
         for (const r of [postRes, categoryRes, seriesRes, tagRes, postTagsRes, settingsRes]) {
-            if (r.error) return apiError(r.error.message, 500);
+            if (r.error) {
+                console.error("Failed to fetch database snapshot:", r.error);
+                return apiError(formatAdminDbError(r.error.message), 500);
+            }
         }
 
         return apiSuccess({

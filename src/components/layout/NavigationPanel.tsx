@@ -34,6 +34,11 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
     const navRef = useRef<HTMLElement | null>(null);
     const activeItemRef = useRef<HTMLAnchorElement | null>(null);
 
+    const setOpenState = useCallback((open: boolean) => {
+        isOpenRef.current = open;
+        setIsOpen(open);
+    }, []);
+
     const clearHideTimer = useCallback(() => {
         if (hideTimerRef.current) {
             clearTimeout(hideTimerRef.current);
@@ -44,33 +49,29 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
     const showPanel = useCallback((autoHideMs?: number) => {
         clearHideTimer();
         if (!isOpenRef.current) {
-            isOpenRef.current = true;
-            setIsOpen(true);
+            setOpenState(true);
         }
         if (autoHideMs && !isHoveringNavRef.current) {
             hideTimerRef.current = setTimeout(() => {
                 if (!isHoveringNavRef.current) {
-                    isOpenRef.current = false;
-                    setIsOpen(false);
+                    setOpenState(false);
                 }
             }, autoHideMs);
         }
-    }, [clearHideTimer]);
+    }, [clearHideTimer, setOpenState]);
 
     const hidePanel = useCallback((delay = 0) => {
         clearHideTimer();
         if (delay <= 0) {
-            isOpenRef.current = false;
-            setIsOpen(false);
+            setOpenState(false);
             return;
         }
         hideTimerRef.current = setTimeout(() => {
             if (!isHoveringNavRef.current) {
-                isOpenRef.current = false;
-                setIsOpen(false);
+                setOpenState(false);
             }
         }, delay);
-    }, [clearHideTimer]);
+    }, [clearHideTimer, setOpenState]);
 
     useEffect(() => {
         hidePanel(0);
@@ -145,19 +146,26 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
         const handleMediaChange = (mq: MediaQueryListEvent) => {
             if (!mq.matches) {
                 clearHideTimer();
-                isOpenRef.current = false;
-                setIsOpen(false);
+                setOpenState(false);
+            }
+        };
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape" && isOpenRef.current) {
+                hidePanel(0);
             }
         };
 
         window.addEventListener("mousemove", handleMouseMove, { passive: true });
         window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+        window.addEventListener("keydown", handleKeyDown);
         document.documentElement.addEventListener("mouseleave", handleMouseLeaveDoc);
         mediaQuery.addEventListener("change", handleMediaChange);
 
         return () => {
             window.removeEventListener("mousemove", handleMouseMove);
             window.removeEventListener("scroll", handleScroll, { capture: true });
+            window.removeEventListener("keydown", handleKeyDown);
             document.documentElement.removeEventListener("mouseleave", handleMouseLeaveDoc);
             mediaQuery.removeEventListener("change", handleMediaChange);
             if (rafRef.current) {
@@ -165,10 +173,11 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
             }
             clearHideTimer();
         };
-    }, [clearHideTimer, hidePanel, showPanel]);
+    }, [clearHideTimer, hidePanel, setOpenState, showPanel]);
 
     return (
         <div
+            id="site-nav-panel"
             className={`nav-panel-collapsible ${isOpen ? "is-open" : ""} ${
                 floating
                     ? "px-3 py-1.5 z-[100] md:p-0 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:z-[100] md:w-max md:max-w-[calc(100vw-2rem)] md:pt-2 md:pb-2"
@@ -178,6 +187,7 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
             <div className="min-h-0 overflow-hidden">
                 <nav
                     ref={navRef}
+                    aria-label={tNav("mainNavigation")}
                     onMouseEnter={() => {
                         isHoveringNavRef.current = true;
                         clearHideTimer();
@@ -209,10 +219,13 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
                                     ref={active ? activeItemRef : undefined}
                                     href={item.href}
                                     prefetch={true}
+                                    aria-current={active ? "page" : undefined}
                                     onClick={() => hidePanel(0)}
-                                    className="inline-flex shrink-0"
+                                    className="inline-flex shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-accent"
                                 >
                                     <SpecularButton
+                                        as="span"
+                                        webglEnabled={isOpen}
                                         size="xs"
                                         radius={8}
                                         active={active}
