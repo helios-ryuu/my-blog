@@ -58,7 +58,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 
     return (
         <html lang={locale} suppressHydrationWarning style={accentStyle}>
-            <body className={`${lexend.variable} max-h-screen antialiased`}>
+            <body className={`${lexend.variable} antialiased`}>
                 <NextIntlClientProvider locale={locale} messages={messages}>
                     <AppShell
                         initialAccentColor={accentColor}
