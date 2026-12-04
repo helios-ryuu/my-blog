@@ -73,7 +73,7 @@ export default function MobileTocBar({ title, headings: precomputedHeadings, con
     }, [isOpen]);
 
     return (
-        <div className="relative z-40 bg-background border-b border-(--border-color)">
+        <div className="relative z-40 border-b border-(--border-color)">
             {/* Bar */}
             <div className="flex h-10 items-center md:px-2 px-3 gap-2">
                 {/* TOC Button - Mobile only when headings exist */}

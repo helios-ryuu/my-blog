@@ -187,7 +187,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 <PostFilterProvider>
                     {!isPostEditorPage && !hasActiveModal && <MobileSearchBar />}
                     <div className="relative flex-1 md:min-h-0">
-                        <main className={`h-full overflow-auto ${isHomePage || isPostPage || isProfilePage ? "bg-transparent" : "bg-background"}`}>
+                        <main className={`md:h-full md:overflow-auto ${isHomePage || isPostPage || isProfilePage ? "bg-transparent" : "bg-background"}`}>
                             <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)]">
                                 <div className={`min-h-0 flex-1 ${!isHomePage && !isPostRoute && !isDocsRoute && !isProfilePage && !isPostEditorPage ? "pt-3 sm:pt-4 md:pt-8 lg:pt-10" : ""}`}>
                                     {navigationTarget ? <PageLoadingShell /> : children}

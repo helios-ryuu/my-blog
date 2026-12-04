@@ -116,8 +116,8 @@ export default async function BlogPostPage({ params }: Props) {
 
     return (
         <div className="flex flex-col bg-background">
-            {/* Mobile TOC Bar - sticky on mobile below md */}
-            <div className="sticky top-0 shrink-0 z-40 md:hidden">
+            {/* Mobile TOC Bar - below md */}
+            <div className="shrink-0 z-40 md:hidden">
                 <MobileTocBar title={post.title} headings={headings} />
             </div>
 
