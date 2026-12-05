@@ -9,6 +9,7 @@ export interface DocItem {
 
 export interface DocsConfig {
     items: DocItem[];
+    dismissedDefaultSlugs?: string[];
 }
 
 const DEFAULT_MARKDOWN_SYNTAX_MDX = `## Quy ước chung
@@ -230,6 +231,271 @@ Tổ hợp phím tắt: <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd>
 - Kiểm tra Preview không báo lỗi, bảng và ảnh hiển thị gọn trên mobile.
 `;
 
+const DEFAULT_OVERLAY_EFFECTS_MDX = `## Tổng quan & Quy ước chung
+
+Hệ thống **Overlay Effects** cho phép chạy đồng thời nhiều hiệu ứng đồ họa phủ ở tầng trên cùng (\`z-[10000]\`) mà không chặn thao tác đọc bài, chọn văn bản hay bấm liên kết. Mỗi tệp **YAML** là một cấu hình trọn vẹn cho **đúng một hiệu ứng** độc lập.
+
+- **Định danh phiên bản:** \`apiVersion: v1\`.
+- **Phân loại (\`kind\`):** Hỗ trợ ba engine render:
+  - \`Particle\`: một hoặc nhiều ảnh hạt rơi/bay tự do.
+  - \`Crewmate\`: nhân vật tuần tra dọc cạnh dưới màn hình.
+  - \`Sticky\`: vật thể đứng cố định bám cạnh viền hoặc theo tọa độ trên khung nhìn (ví dụ cây thông, mặt trăng, mặt trời, đám mây…).
+- **Thông tin mô tả (\`metadata\`):**
+  - \`metadata.name\` *(bắt buộc, tối đa 80 ký tự)*: tên hiển thị duy nhất của hiệu ứng trong trang Quản trị và menu người đọc.
+  - \`metadata.labels\` *(tùy chọn, tối đa 20 cặp key-value)*: nhãn phân loại hiển thị dưới dạng chip và dùng để lọc nhanh trong trang Quản trị.
+- **Kích thước & bảo mật URL:** Tệp YAML tối đa \`64 KB\`. Mọi đường dẫn \`asset\` / \`assets\` phải là URL tải được hợp lệ (\`https://...\`, \`http://...\`, hoặc đường dẫn nội bộ bắt đầu bằng \`/\`).
+- **Tối ưu hiệu năng & Accessibility:** Tự động tạm dừng khi ẩn tab (\`visibilitychange\`), mặc định tắt khi trình duyệt bật \`prefers-reduced-motion: reduce\` (người đọc vẫn có thể tự bật lại), và tự co mật độ/tỉ lệ trên màn hình nhỏ (\`< 768px\`).
+
+> [!IMPORTANT]
+> Khi thêm mới hoặc chỉnh sửa hiệu ứng, trình kiểm tra schema sẽ xác thực cú pháp, kiểu dữ liệu, phạm vi số và tính duy nhất của \`metadata.name\`, đồng thời hiển thị **cảnh báo (warnings)** nếu URL asset bị lỗi hoặc thông số nằm dưới ngưỡng khuyến nghị.
+
+## Đặc tả Manifest: Particle
+
+Dùng \`kind: Particle\` để tạo hiệu ứng một hoặc nhiều hình ảnh (bông tuyết, lá rơi, tia sáng, sao…) di chuyển theo hướng và quỹ đạo tùy chỉnh.
+
+### Bảng thuộc tính \`spec\`
+
+| Trường | Kiểu dữ liệu | Mặc định | Ý nghĩa |
+| --- | --- | --- | --- |
+| \`spec.zIndex\` | Số nguyên \`0..100\` | \`10\` | Thứ tự chồng lớp giữa các hiệu ứng |
+| \`spec.pixelated\` | Boolean | \`true\` | Giữ nét sắc cạnh \`image-rendering: pixelated\` |
+| \`spec.count\` | Số nguyên \`1..250\` | \`45\` | Số lượng hạt tối đa trên desktop (khuyến nghị \`15..120\`) |
+| \`spec.assets\` | Mảng URL hoặc \`{ url, weight }\` | *(bắt buộc)* | Danh sách ảnh hạt (tối đa 30 asset) |
+| \`spec.motion.direction\` | Enum hướng | \`down\` | Hướng di chuyển chính (xem danh sách dưới) |
+| \`spec.motion.angleDeg\` | Số \`0..360\` | *(theo hướng)* | Góc bay tùy biến theo độ (\`0\` là sang phải, \`90\` là đi xuống) |
+| \`spec.motion.angleSpreadDeg\` | Số \`0..180\` | \`15\` | Độ lệch góc ngẫu nhiên cho từng hạt |
+| \`spec.motion.speed\` | \`[min, max]\` (\`1..400\`) | \`[30, 75]\` | Vận tốc di chuyển (pixel/giây) |
+| \`spec.motion.swayAmplitude\` | Số \`0..120\` | \`12\` | Biên độ lắc ngang (pixel) |
+| \`spec.motion.swayFrequency\` | Số \`0..5\` | \`0.8\` | Tần số dao động (chu kỳ/giây) |
+| \`spec.motion.rotationSpeed\` | \`[min, max]\` (\`-360..360\`) | \`[-30, 30]\` | Tốc độ tự xoay (độ/giây) |
+| \`spec.appearance.sizePx\` | \`[min, max]\` (\`2..160\`) | \`[12, 24]\` | Kích thước hạt theo chiều lớn nhất |
+| \`spec.appearance.opacity\` | \`[min, max]\` (\`0.05..1\`) | \`[0.5, 0.95]\` | Độ mờ ngẫu nhiên của từng hạt |
+| \`spec.mobile.enabled\` | Boolean | \`true\` | Bật/tắt riêng trên thiết bị di động |
+| \`spec.mobile.countScale\` | Số \`0.1..1\` | \`0.5\` | Hệ số nhân số lượng hạt trên mobile |
+
+Giá trị hỗ trợ cho \`spec.motion.direction\`: \`right\` (\`0°\`), \`down-right\` (\`65°\`), \`down\` (\`90°\`), \`down-left\` (\`115°\`), \`left\` (\`180°\`), \`up-left\` (\`245°\`), \`up\` (\`270°\`), \`up-right\` (\`295°\`).
+
+### Ví dụ mẫu \`kind: Particle\`
+
+\`\`\`yaml
+apiVersion: v1
+kind: Particle
+metadata:
+  name: winter-snow
+  labels:
+    theme: winter
+    style: pixel
+spec:
+  zIndex: 10
+  pixelated: true
+  count: 55
+  assets:
+    - url: /api/media/overlays/snowflake-a.png
+      weight: 2
+    - url: /api/media/overlays/snowflake-b.png
+      weight: 1
+  motion:
+    direction: down-right
+    angleSpreadDeg: 14
+    speed: [30, 70]
+    swayAmplitude: 12
+    swayFrequency: 0.8
+    rotationSpeed: [-25, 25]
+  appearance:
+    sizePx: [10, 20]
+    opacity: [0.55, 0.95]
+  mobile:
+    enabled: true
+    countScale: 0.5
+\`\`\`
+
+## Đặc tả Manifest: Crewmate
+
+Dùng \`kind: Crewmate\` để gắn một nhân vật (ảnh tĩnh đơn lẻ hoặc sprite sheet nhiều trạng thái) tự tuần tra dọc cạnh dưới màn hình. Nhân vật **chỉ phản hồi khi người dùng nhấn trực tiếp lên thân**, không theo dõi con trỏ chuột.
+
+### Bảng thuộc tính \`spec\`
+
+| Trường | Kiểu dữ liệu | Mặc định | Ý nghĩa |
+| --- | --- | --- | --- |
+| \`spec.zIndex\` | Số nguyên \`0..100\` | \`20\` | Thứ tự chồng lớp |
+| \`spec.asset.url\` | URL hợp lệ | *(bắt buộc)* | Link ảnh hoặc sprite sheet từ R2/CDN |
+| \`spec.asset.pixelated\` | Boolean | \`true\` | Giữ sắc nét pixel art |
+| \`spec.asset.frameWidth\` | Số nguyên \`8..512\` | \`null\` | Chiều rộng 1 ô sprite (bắt buộc nếu dùng \`animations\`) |
+| \`spec.asset.frameHeight\` | Số nguyên \`8..512\` | \`null\` | Chiều cao 1 ô sprite (bắt buộc nếu dùng \`animations\`) |
+| \`spec.asset.fps\` | Số nguyên \`1..60\` | \`8\` | Tốc độ phát khung hình sprite sheet |
+| \`spec.asset.animations\` | Map theo trạng thái | \`null\` | \`{ row, startCol?, frames }\`, \`{ frames: [[row, col], ...] }\` hoặc \`[[row, col], ...]\` cho \`idle\`, \`walk\`, \`sit\`, \`sleep\`, \`jump\` |
+| \`spec.appearance.sizePx\` | Số nguyên \`16..240\` | \`56\` | Chiều cao hiển thị trên desktop (pixel) |
+| \`spec.appearance.flipByDirection\` | Boolean | \`true\` | Tự lật ngang khi đổi hướng sang trái |
+| \`spec.behavior.bottomOffsetPx\` | Số nguyên \`0..120\` | \`0\` | Khoảng nâng lên khỏi cạnh đáy màn hình |
+| \`spec.behavior.edgePaddingPx\` | Số nguyên \`0..200\` | \`24\` | Khoảng cách quay đầu cách mép trái/phải |
+| \`spec.behavior.walkSpeedPx\` | Số \`10..300\` | \`56\` | Tốc độ di chuyển ngang (pixel/giây) |
+| \`spec.behavior.stateDurationsMs\` | \`walk/idle/sit/sleep\` | \`[min, max]\` | Thời lượng ngẫu nhiên cho từng trạng thái (\`200..60000\` ms) |
+| \`spec.behavior.stateWeights\` | \`walk/idle/sit/sleep\` | \`50/20/18/12\` | Trọng số xác suất chuyển trạng thái (tổng phải \`> 0\`) |
+| \`spec.events.onClick.enabled\` | Boolean | \`true\` | Bật tương tác khi click trúng nhân vật |
+| \`spec.events.onClick.action\` | \`jump\` / \`bounce\` / \`none\` | \`jump\` | Hiệu ứng nhảy parabol hoặc nhún đàn hồi |
+| \`spec.events.onClick.jumpHeightPx\` | Số nguyên \`8..160\` | \`40\` | Độ cao bật nhảy khi click |
+| \`spec.events.onClick.cooldownMs\` | Số nguyên \`100..5000\` | \`450\` | Thời gian chờ chống bấm liên tục |
+| \`spec.mobile.enabled\` | Boolean | \`true\` | Hiển thị trên màn hình nhỏ |
+| \`spec.mobile.scale\` | Số \`0.4..1.5\` | \`0.8\` | Hệ số co kích thước trên mobile |
+
+### Các cách khai báo \`animations\` cho sprite sheet
+
+Hệ thống hỗ trợ linh hoạt cả sprite sheet theo hàng lẫn sprite sheet đóng gói nhiều trạng thái trên cùng một ảnh:
+
+1. **Theo hàng tuần tự:** \`walk: { row: 1, frames: 4 }\` hoặc bắt đầu từ cột giữa hàng kèm tự xuống dòng khi hết chiều rộng ảnh (\`frames\` hỗ trợ \`1..1024\`, \`row\`/\`startCol\` \`0..256\`): \`walk: { row: 0, startCol: 4, frames: 6 }\`.
+2. **Chọn danh sách ô \`[row, col]\` tùy ý:**
+   - \`jump: { frames: [[2, 6], [2, 7], [2, 8]] }\`
+   - Hoặc viết gọn trực tiếp: \`jump: [[2, 6], [2, 7], [2, 8]]\`.
+
+### Ví dụ mẫu \`kind: Crewmate\`
+
+\`\`\`yaml
+apiVersion: v1
+kind: Crewmate
+metadata:
+  name: green-companion
+  labels:
+    type: companion
+    style: pixel
+spec:
+  zIndex: 20
+  asset:
+    url: /api/media/overlays/packed-sheet.png
+    pixelated: true
+    frameWidth: 32
+    frameHeight: 32
+    fps: 8
+    animations:
+      idle:  { row: 0, startCol: 0, frames: 4 }
+      walk:  [[0, 4], [0, 5], [0, 6], [0, 7], [0, 8], [1, 0], [1, 1], [1, 2], [1, 3]]
+      sit:   { row: 2, startCol: 0, frames: 3 }
+      sleep: { row: 2, startCol: 3, frames: 3 }
+      jump:  { frames: [[2, 6], [2, 7], [2, 8]] }
+  appearance:
+    sizePx: 64
+    flipByDirection: true
+  behavior:
+    bottomOffsetPx: 0
+    edgePaddingPx: 24
+    walkSpeedPx: 56
+  events:
+    onClick:
+      enabled: true
+      action: jump
+      jumpHeightPx: 40
+      cooldownMs: 450
+  mobile:
+    enabled: true
+    scale: 0.8
+\`\`\`
+
+## Đặc tả Manifest: Sticky
+
+Dùng \`kind: Sticky\` cho các đối tượng đứng yên tại một vị trí cố định trên màn hình (như mặt trăng, mặt trời, đám mây, cây thông, đèn trang trí…) với chuyển động nhẹ nhàng tại chỗ.
+
+### Bảng thuộc tính \`spec\`
+
+| Trường | Kiểu dữ liệu | Mặc định | Ý nghĩa |
+| --- | --- | --- | --- |
+| \`spec.zIndex\` | Số nguyên \`0..100\` | \`5\` | Thứ tự chồng lớp (thường đặt thấp hơn \`Particle\`/\`Crewmate\` làm nền) |
+| \`spec.asset.url\` | URL hợp lệ | *(bắt buộc)* | Link ảnh tĩnh hoặc sprite sheet lặp |
+| \`spec.asset.pixelated\` | Boolean | \`true\` | Giữ nét sắc cạnh cho pixel art |
+| \`spec.asset.frameWidth\` / \`frameHeight\` | Số \`8..512\` | \`null\` | Kích thước 1 frame nếu dùng sprite sheet |
+| \`spec.asset.fps\` | Số \`1..60\` | \`6\` | Tốc độ khung hình của \`spec.asset.animation\` |
+| \`spec.asset.animation\` | Object hoặc \`[[row, col]]\` | \`null\` | Chuỗi khung hình phát lặp cho đối tượng |
+| \`spec.placement.mode\` | \`border\` / \`coordinates\` | \`border\` | Bám cạnh viền hoặc đặt theo tọa độ chính xác |
+| \`spec.placement.anchor\` | 8 điểm neo viền | \`top-right\` | \`top-left\`, \`top-center\`, \`top-right\`, \`right-center\`, \`bottom-right\`, \`bottom-center\`, \`bottom-left\`, \`left-center\` |
+| \`spec.placement.offsetX\` / \`offsetY\` | Số \`-400..800\` | \`24\` | Khoảng dịch từ mép viền khi \`mode: border\` |
+| \`spec.placement.x\` / \`y\` | Số | \`50\` | Tọa độ tâm đối tượng khi \`mode: coordinates\` |
+| \`spec.placement.unit\` | \`percent\` / \`px\` | \`percent\` | Đơn vị của \`x\` và \`y\` (\`0..100\` nếu \`percent\`) |
+| \`spec.appearance.sizePx\` | Số nguyên \`16..400\` | \`64\` | Chiều cao hiển thị trên desktop |
+| \`spec.appearance.opacity\` | Số \`0.05..1\` | \`0.95\` | Độ mờ hiển thị |
+| \`spec.appearance.rotationDeg\` | Số \`-180..180\` | \`0\` | Góc xoay tĩnh ban đầu |
+| \`spec.appearance.flipX\` | Boolean | \`false\` | Lật ngang đối tượng |
+| \`spec.animation.type\` | \`none/float/sway/pulse/twinkle/spin\` | \`float\` | Kiểu chuyển động tại chỗ (\`sway\` lắc quanh gốc đáy — hợp với cây) |
+| \`spec.animation.amplitude\` | Số \`0..60\` | \`6\` | Biên độ chuyển động (pixel hoặc độ) |
+| \`spec.animation.speed\` | Số \`0.05..5\` | \`0.7\` | Tốc độ chu kỳ chuyển động |
+| \`spec.mobile.enabled\` | Boolean | \`true\` | Hiển thị trên di động |
+| \`spec.mobile.scale\` | Số \`0.3..1.5\` | \`0.75\` | Hệ số co kích thước trên mobile |
+
+### Ví dụ mẫu \`kind: Sticky\`
+
+\`\`\`yaml
+apiVersion: v1
+kind: Sticky
+metadata:
+  name: corner-pine-tree
+  labels:
+    theme: winter
+    placement: border
+spec:
+  zIndex: 8
+  asset:
+    url: /api/media/overlays/pine-tree.png
+    pixelated: true
+  placement:
+    mode: border
+    anchor: bottom-right
+    offsetX: 20
+    offsetY: 0
+  appearance:
+    sizePx: 96
+    opacity: 0.95
+  animation:
+    type: sway
+    amplitude: 3
+    speed: 0.35
+  mobile:
+    enabled: true
+    scale: 0.7
+\`\`\`
+
+## Quy tắc thiết kế Sprite Sheet cho Crewmate & Sticky
+
+Để sprite sheet hiển thị sắc nét tuyệt đối và khớp trục neo của engine, hãy tuân thủ quy chuẩn thiết kế sau:
+
+### 1. Thông số tệp & lưới khung hình
+- **Định dạng:** \`PNG\` có kênh alpha (**nền trong suốt 100%**), tránh dùng JPEG để không bị nhòe viền pixel.
+- **Kích thước từng ô (\`frameWidth × frameHeight\`):** Khuyên dùng \`32×32\` px (padding = \`0\`, spacing = \`0\`).
+- **Quy tắc tỉ lệ nguyên:** Đặt \`appearance.sizePx\` là **bội số nguyên** của \`frameHeight\` (ví dụ ô \`32×32\` đặt \`sizePx: 64\` cho tỉ lệ \`2×\`, hoặc ô \`16×16\` đặt \`sizePx: 48\` cho tỉ lệ \`3×\`) để pixel luôn vuông đều.
+
+### 2. Quy tắc căn chỉnh nhân vật trong từng ô
+1. **Hướng mặt mặc định sang phải (\`→\`):** Khi đổi chiều đi sang trái, engine tự lật ngang nếu bật \`flipByDirection: true\`.
+2. **Chân chạm sát cạnh đáy ô:** Engine neo đáy frame vào \`bottomOffsetPx\` và lấy tâm-đáy làm trục nảy / lắc \`sway\`. Hãy đặt bàn chân hoặc gốc cây chạm hàng pixel dưới cùng, dồn khoảng trống thừa lên phía trên.
+3. **Căn giữa theo chiều ngang:** Giữ trọng tâm thân ở chính giữa trục X của ô để không bị giật vị trí khi lật trái/phải.
+4. **Tương phản hai chế độ Sáng / Tối:** Nên viền ngoài \`1px\` màu tối ấm/xám than (như \`#18181b\`) để nổi bật trên cả nền đen lẫn nền trắng.
+
+### 3. Bố cục 5 hàng chuẩn (khi vẽ mới)
+
+| Hàng | Trạng thái | Số frame gợi ý | Đặc tả chuyển động |
+| --- | --- | --- | --- |
+| \`Row 0\` | \`idle\` | \`2\` | Đứng yên, thở nhẹ \`1px\` hoặc chớp mắt |
+| \`Row 1\` | \`walk\` | \`4\` | Chu kỳ: bước chân trái → trung gian → bước chân phải → trung gian |
+| \`Row 2\` | \`sit\` | \`2\` | Ngồi sát cạnh đáy, chớp mắt hoặc đung đưa nhẹ |
+| \`Row 3\` | \`sleep\` | \`2\` | Nằm nghỉ sát đáy, phồng nhẹ theo nhịp thở hoặc có ký hiệu \`z\` |
+| \`Row 4\` | \`jump\` | \`2\` | Frame 0 duỗi thân bật lên, frame 1 co chân trên không |
+
+> [!NOTE]
+> Khi xuất file từ **Aseprite**, **LibreSprite**, **Pixelorama** hoặc **Piskel**, hãy chọn xuất **Spritesheet theo hàng (By Rows)**, **Padding = 0**, **Spacing = 0**, **Resize = 100%** và nhớ tắt **Trim = Off** để giữ đúng kích thước đồng nhất cho mọi ô.
+
+## Luồng quản trị & sử dụng
+
+### Trong trang Quản trị (\`/admin\` & \`/admin/bucket\`)
+1. **Quản lý Asset trong Storage Bucket (\`/admin/bucket\`):**
+   - Tải lên giữ nguyên tên tệp gốc (kéo thả trực tiếp vào vùng danh sách hoặc chọn từ nút Upload). Nếu trùng tên, hộp thoại đổi tên sẽ hiện ngay kèm cảnh báo nếu hủy trước khi lưu.
+   - Chuột phải lên bất kỳ tệp hoặc thư mục nào để mở menu ngữ cảnh: **Đổi tên**, **Di chuyển tới thư mục…**, **Mở trong tab mới**, **Sao chép URL** (tệp tin) hoặc **Xóa**.
+2. **Thêm & chỉnh sửa YAML Overlay Effect:**
+   - Nhấn **Add YAML** để viết trực tiếp hoặc **Upload YAML** để nạp tệp \`.yaml\`.
+   - Trình soạn thảo hỗ trợ **tô màu cú pháp YAML**, kiểm tra schema thời gian thực kèm cảnh báo ngưỡng thấp / URL lỗi.
+   - Bất kỳ URL nào trùng với tệp đang có trong R2 Bucket sẽ hiện thành **nút inline ngay phía trên editor** — nhấn vào sẽ mở thẳng thư mục chứa tệp đó trong hộp thoại Bucket để chọn thay thế nhanh.
+3. **Sắp xếp lớp, Preview 16:9 & Điều khiển:**
+   - Điều chỉnh thứ tự chồng lớp **\`Z\` (\`0..100\`)** trực tiếp ngay trên từng item effect.
+   - Nhấn **Preview Effect** để mô phỏng hiệu ứng trong khung nền **16:9** dùng đúng màu nền web (các hiệu ứng nền hiện tại của trang sẽ tạm ẩn trong lúc xem thử).
+
+### Trải nghiệm cho người đọc (Header Menu)
+- Khi Admin đang bật hệ thống và cho phép điều khiển phía người đọc (\`visitorControls\`), nút biểu tượng lấp lánh trên **Header** cho phép người đọc bật/tắt chung hoặc từng hiệu ứng độc lập (lưu trong \`localStorage\`).
+`;
+
 export const DEFAULT_DOCS_CONFIG: DocsConfig = {
     items: [
         {
@@ -239,6 +505,14 @@ export const DEFAULT_DOCS_CONFIG: DocsConfig = {
             description: "Quy chuẩn soạn thảo bài viết, hộp thông báo, khối code Shiki, thành phần MDX và cấu trúc YAML Frontmatter trên Helios Space.",
             content: DEFAULT_MARKDOWN_SYNTAX_MDX,
             updatedAt: "2026-12-04T00:00:00.000Z",
+        },
+        {
+            id: "overlay-effects",
+            slug: "overlay-effects",
+            title: "Quy chuẩn Overlay Effects",
+            description: "Đặc tả cấu hình YAML khai báo cho hiệu ứng phủ (Particle, Crewmate & Sticky), quy chuẩn thiết kế sprite sheet và hướng dẫn quản trị Media Bucket.",
+            content: DEFAULT_OVERLAY_EFFECTS_MDX,
+            updatedAt: "2026-12-05T11:30:00.000Z",
         },
     ],
 };

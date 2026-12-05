@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import BucketManager from "../tabs/BucketManager";
@@ -10,12 +11,14 @@ interface MediaPickerModalProps {
     onClose: () => void;
     onPick: (file: MediaEntry) => void;
     zIndexClass?: string;
+    initialPrefix?: string;
 }
 
 export default function MediaPickerModal({
     onClose,
     onPick,
     zIndexClass = "z-[120]",
+    initialPrefix,
 }: MediaPickerModalProps) {
     const t = useTranslations("admin");
     const tCommon = useTranslations("common");
@@ -31,7 +34,9 @@ export default function MediaPickerModal({
         return () => window.removeEventListener("keydown", handleKeyDown, true);
     }, [onClose]);
 
-    return (
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
         <div
             className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 sm:p-6`}
             onClick={onClose}
@@ -57,6 +62,7 @@ export default function MediaPickerModal({
                 <div className="flex-1 min-h-0 overflow-y-auto p-4">
                     <BucketManager
                         mode="picker"
+                        initialPrefix={initialPrefix}
                         onPick={(file) => {
                             onPick(file);
                             onClose();
@@ -64,6 +70,7 @@ export default function MediaPickerModal({
                     />
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }

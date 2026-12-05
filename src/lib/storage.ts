@@ -2,6 +2,7 @@ import {
     CopyObjectCommand,
     DeleteObjectsCommand,
     GetObjectCommand,
+    HeadObjectCommand,
     ListObjectsV2Command,
     PutObjectCommand,
     S3Client,
@@ -241,6 +242,67 @@ export async function listMediaKeys(prefix: string): Promise<string[]> {
     return keys;
 }
 
+export async function listAllMediaFolders(): Promise<string[]> {
+    const folders = new Set<string>();
+    let continuationToken: string | undefined;
+
+    do {
+        const result = await getR2Client().send(new ListObjectsV2Command({
+            Bucket: MEDIA_BUCKET_NAME,
+            ContinuationToken: continuationToken,
+        }));
+        for (const item of result.Contents ?? []) {
+            const key = item.Key;
+            if (!key) continue;
+            const parts = key.split("/").filter(Boolean);
+            const depth = key.endsWith("/") ? parts.length : parts.length - 1;
+            for (let i = 1; i <= depth; i++) {
+                folders.add(parts.slice(0, i).join("/"));
+            }
+        }
+        continuationToken = result.IsTruncated ? result.NextContinuationToken : undefined;
+    } while (continuationToken);
+
+    return Array.from(folders).sort((a, b) => a.localeCompare(b));
+}
+
+export async function listAllMediaPaths(): Promise<{ publicBaseUrl: string; paths: string[] }> {
+    const publicBaseUrl = process.env.R2_PUBLIC_URL?.trim().replace(/\/$/, "") || "";
+    const paths: string[] = [];
+    let continuationToken: string | undefined;
+
+    do {
+        const result = await getR2Client().send(new ListObjectsV2Command({
+            Bucket: MEDIA_BUCKET_NAME,
+            ContinuationToken: continuationToken,
+        }));
+        for (const item of result.Contents ?? []) {
+            const key = item.Key;
+            if (!key || key.endsWith("/") || key === ".keep" || key.endsWith("/.keep")) continue;
+            paths.push(key);
+        }
+        continuationToken = result.IsTruncated ? result.NextContinuationToken : undefined;
+    } while (continuationToken);
+
+    return { publicBaseUrl, paths: paths.sort((a, b) => a.localeCompare(b)) };
+}
+
+async function headMediaObjectExists(path: string): Promise<boolean> {
+    const key = cleanStoragePath(path);
+    if (!key) return false;
+    try {
+        await getR2Client().send(new HeadObjectCommand({ Bucket: MEDIA_BUCKET_NAME, Key: key }));
+        return true;
+    } catch (error) {
+        const status = (error as { $metadata?: { httpStatusCode?: number }; name?: string })?.$metadata?.httpStatusCode;
+        const errName = (error as { name?: string })?.name;
+        if (status === 404 || errName === "NotFound" || errName === "NoSuchKey") {
+            return false;
+        }
+        throw error;
+    }
+}
+
 export async function createMediaFolder(path: string): Promise<string> {
     const cleanPath = cleanStoragePath(path);
     if (!cleanPath) throw new HttpError(400, "Folder path is required");
@@ -254,7 +316,23 @@ export async function createMediaFolder(path: string): Promise<string> {
     return cleanPath;
 }
 
-export async function uploadMediaFile(file: File, prefix = ""): Promise<MediaEntry> {
+function resolveUploadFileName(originalName: string, customName?: string): string {
+    const fallback = safeFileName(originalName);
+    const trimmedCustom = customName?.trim();
+    if (!trimmedCustom) return fallback;
+
+    const cleanedCustom = safeFileName(trimmedCustom);
+    if (!cleanedCustom) return fallback;
+
+    // Preserve extension from the original uploaded filename if custom name omitted one
+    if (!/\.[a-z0-9]{2,5}$/i.test(cleanedCustom)) {
+        const origExtMatch = originalName.trim().match(/(\.[a-z0-9]{2,5})$/i);
+        if (origExtMatch) return `${cleanedCustom}${origExtMatch[1].toLowerCase()}`;
+    }
+    return cleanedCustom;
+}
+
+export async function uploadMediaFile(file: File, prefix = "", customFileName?: string): Promise<MediaEntry> {
     if (!ALLOWED_MEDIA_TYPES.has(file.type)) {
         throw new HttpError(400, "Only AVIF, GIF, JPEG, PNG, and WebP images are supported");
     }
@@ -272,14 +350,19 @@ export async function uploadMediaFile(file: File, prefix = ""): Promise<MediaEnt
     }
 
     const cleanPrefix = cleanStoragePath(prefix);
-    const name = `${Date.now()}-${safeFileName(file.name)}`;
+    const name = resolveUploadFileName(file.name, customFileName);
     const path = cleanPrefix ? `${cleanPrefix}/${name}` : name;
+
+    if (await headMediaObjectExists(path)) {
+        throw new HttpError(409, `FILE_EXISTS:${name}`);
+    }
+
     await getR2Client().send(new PutObjectCommand({
         Bucket: MEDIA_BUCKET_NAME,
         Key: path,
         Body: buffer,
         ContentType: detectedMime,
-        CacheControl: "public, max-age=31536000, immutable",
+        CacheControl: "public, max-age=0, must-revalidate",
     }));
 
     const now = new Date().toISOString();
@@ -314,6 +397,9 @@ async function copyMediaObject(from: string, to: string): Promise<void> {
         Bucket: MEDIA_BUCKET_NAME,
         CopySource: `${encodeURIComponent(MEDIA_BUCKET_NAME)}/${encodeStoragePath(source)}`,
         Key: destination,
+        MetadataDirective: "REPLACE",
+        ContentType: inferMimeType(destination),
+        CacheControl: "public, max-age=0, must-revalidate",
     }));
 }
 
@@ -322,6 +408,9 @@ export async function moveMediaObject(from: string, to: string): Promise<string>
     const destination = cleanStoragePath(to);
     if (!source || !destination) throw new HttpError(400, "Source and destination are required");
     if (source === destination) return destination;
+    if (await headMediaObjectExists(destination)) {
+        throw new HttpError(409, `TARGET_EXISTS:${destination.split("/").pop() || destination}`);
+    }
     await copyMediaObject(source, destination);
     await deleteMediaObjects([source]);
     return destination;
@@ -334,6 +423,10 @@ export async function moveMediaFolder(from: string, to: string): Promise<number>
     if (source === destination) return 0;
     if (destination.startsWith(`${source}/`)) {
         throw new HttpError(400, "Cannot move a folder into itself");
+    }
+    const existingDestKeys = await listMediaKeys(destination);
+    if (existingDestKeys.length > 0) {
+        throw new HttpError(409, `TARGET_EXISTS:${destination.split("/").pop() || destination}`);
     }
     const keys = await listMediaKeys(source);
     for (const key of keys) {

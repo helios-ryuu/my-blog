@@ -1,4 +1,4 @@
-# Quy trình Vận hành & Phát hành (v3.3)
+# Quy trình Vận hành & Phát hành (v4.0)
 
 Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và luồng phát hành mã nguồn của **Helios Space**.
 
@@ -55,7 +55,7 @@ Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và l
 
 1. Quản lý tại `/admin/bucket` hoặc qua `MediaPickerModal` trong trình soạn thảo.
 2. Backend kiểm tra định dạng ảnh thực tế bằng **magic bytes** (`PNG`, `JPEG`, `GIF`, `WebP`, `AVIF`; tối đa `10 MB`) và từ chối `SVG` để ngăn XSS cùng origin.
-3. Hỗ trợ tạo thư mục, đổi tên (tự giữ tiền tố thư mục nếu chỉ nhập tên tệp), xóa (bắt buộc đường dẫn hợp lệ, tránh xóa nhầm gốc) và thống kê dung lượng toàn bucket khi ở thư mục gốc.
+3. Tải lên giữ nguyên tên tệp gốc (tự bật hộp thoại đổi tên và cảnh báo chưa lưu nếu phát hiện trùng tên), hỗ trợ kéo thả tệp trực tiếp vào vùng thư mục; menu chuột phải đầy đủ cho tệp/thư mục (đổi tên, xóa, mở tab mới, sao chép URL, di chuyển sang thư mục khác); thống kê dung lượng toàn bucket và tự động làm mới revision ảnh overlay khi thay đổi tệp.
 4. Lưu ý: URL đã chèn trong nội dung bài viết không tự động đổi khi đổi tên hoặc xóa tệp trên R2.
 
 ---
@@ -65,7 +65,7 @@ Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và l
 ### Cài đặt trang (`site_settings`)
 - **Màu chủ đề (Accent Color)**: Nhập mã `#RRGGBB`, chọn nhanh từ bảng màu gợi ý hoặc khôi phục màu mặc định; hỗ trợ **Hoàn tác** / **Lưu** và tự động tính sắc độ tương phản trong không gian `oklab` cho cả Dark và Light mode.
 - **Banner thông báo**: Cấu hình bật/tắt, chỉnh sửa tách gọn theo 3 tab (**Nội dung**, **Màu sắc**, **Hiển thị**), xem trước trực tiếp trên toàn màn hình qua nút **Nhấn để xem trước Banner**, hỗ trợ nội dung song ngữ Việt/Anh đã làm sạch bằng `sanitizeBannerHtml`, dải gradient 3 màu, chiều cao, cooldown và kiểm tra URL an toàn (`isSafeUrl`).
-- **Hiệu ứng phủ toàn trang (`Overlay Effects`)**: Panel khung chờ (`Something` / `OverlayEffectsSection`) gắn sẵn với tầng hiển thị trên cùng toàn trang (`OverlayEffectsLayer`, `z-[10000]`, `pointer-events-none`) để phát triển các hiệu ứng như tuyết rơi hoặc thú cưng di chuyển.
+- **Hiệu ứng phủ toàn trang (`Overlay Effects`)**: Quản lý tập trung bằng YAML khai báo (`apiVersion: v1`) cho 3 loại `Particle`, `Crewmate` và `Sticky` trên tầng `OverlayEffectsLayer` (`pointer-events-none`, tự sắp xếp theo `Z-index`); hỗ trợ sprite sheet tối đa `1024` frame / `60` fps, trình soạn thảo tô màu cú pháp YAML kèm cảnh báo ngưỡng khuyến nghị & nút chọn asset nội tuyến từ R2, xem trước khung 16:9 tạm dừng hiệu ứng nền, chế độ xem thẻ (`3`/trang) hoặc danh sách gọn (`8`/trang), cache phiên qua `AdminCacheContext`, và menu bật/tắt nhanh cho người đọc trên Header.
 
 ### Cơ sở dữ liệu (`/admin/database`)
 - Chuyển đổi giữa **Bảng dữ liệu** (sắp xếp theo từng cột) và **Sơ đồ quan hệ ER** trực quan (`@xyflow/react` v13, tự động đồng bộ giao diện Dark/Light).
@@ -78,8 +78,7 @@ Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và l
 # Kiểm tra đầy đủ (TypeScript + ESLint + Next.js Production Build)
 pnpm check
 
-# Kiểm tra xung đột peer dependencies & mã dư thừa
-pnpm peers
+# Kiểm tra mã dư thừa & unused exports
 pnpm knip
 ```
 
@@ -91,30 +90,26 @@ Hoặc chạy trong container Podman: `podman compose exec web pnpm check`.
 
 ### Nhánh làm việc
 - `main`: Mã nguồn ổn định chạy trên Production; luôn gắn tag `vX.Y.Z` khi phát hành. Không commit trực tiếp.
-- `develop`: Nhánh tích hợp tính năng mới từ `feature/*`.
-- `release/vX.Y.Z`: Nhánh chuẩn bị phát hành tách từ `develop`; sau khi hoàn tất merge vào cả `main` và `develop`.
-- `hotfix/vX.Y.Z`: Nhánh vá lỗi khẩn cấp tách từ `main`; sau khi kiểm tra merge ngược vào cả `main` và `develop`.
+- `develop`: Nhánh tích hợp tính năng mới từ `feature/*` và tạo PR phát hành thẳng vào `main`.
+- `hotfix/vX.Y.Z`: Nhánh vá lỗi khẩn cấp tách từ `main`; sau khi sửa xong tạo PR trực tiếp vào `main`.
 
 ```text
-main ────────────────────────● (v3.2.2) ───────────────● (v3.3.0) ───
-      \                     /     \                   /
-hotfix \───────────────────/       \                 /
-        \                           \               /
-release  \                           \───●─────────/
-          \                             / \       /
-develop ───●───────────────────────────●───\─────●──────────────────
-            \                         /     \   /
-feature      \───●───────────────────/       \─/
+main ────────────────────────● (v3.3.0) ───────────────● (v3.3.1) ───
+      \                     / \                       / \
+hotfix \───────────────────/   \                     /   \
+        \                       \   (auto sync)     /     \ (auto sync)
+develop ─●───────────────────────●─────────────────●───────●─────────
+          \                     /                 /
+feature    \───●───────────────/                 /
 ```
 
-### Luồng Release (`develop` → `release` → `main`)
-1. Chạy `pnpm check`, nâng `"version"` trong `package.json` và commit lên `develop`.
-2. Tạo hoặc cập nhật nhánh `release/vX.Y.Z` từ `develop`, hoàn thiện changelog & PR vào `main`.
-3. Chờ **CI Quality Gate (`ci.yml`)** vượt qua (`pnpm install --frozen-lockfile`, `typecheck`, `lint`, `build`).
-4. Merge PR vào `main`: **Automated Release (`release.yml`)** tự động tạo Git Tag `vX.Y.Z` và phát hành **GitHub Release** kèm `Full Changelog`.
-5. Back-merge `main` về `develop` để đồng bộ lịch sử.
+### Luồng Release (`develop` → `main`)
+1. Chạy `pnpm check`, nâng `"version"` trong `package.json` và đẩy lên `develop`.
+2. Tạo 1 PR từ `develop` vào `main`.
+3. Chờ **CI Quality Gate (`ci.yml`)** (`Lint & Build`: chạy song song `eslint --cache` và `next build --turbopack` kèm cache `.next/cache` + `.eslintcache`).
+4. Merge PR vào `main`: **Automated Release (`release.yml`)** tự động tạo Git Tag `vX.Y.Z`, phát hành **GitHub Release** kèm `Full Changelog` và tự động back-merge `main` về `develop` (nếu có conflict hoặc nhánh `develop` bị khóa push sẽ tự mở PR đồng bộ).
 
 ### Luồng Hotfix (`main` → `hotfix/*` → `main`)
 1. `git checkout -b hotfix/vX.Y.Z main`, sửa lỗi, tăng PATCH version và chạy `pnpm check`.
-2. Mở PR trực tiếp vào `main`; CI `ci.yml` tự động chạy trên nhánh `hotfix/**`.
-3. Sau khi merge và phát hành tag mới trên `main`, back-merge `main` về `develop` (và `release` nếu đang mở), rồi xóa nhánh hotfix.
+2. Mở 1 PR trực tiếp vào `main`; CI `ci.yml` chạy 1 lần duy nhất (`Lint & Build`) trước khi merge.
+3. Sau khi merge vào `main`, `release.yml` tự động phát hành tag/release mới và back-merge `main` về `develop`; sau đó xóa nhánh `hotfix/vX.Y.Z`.

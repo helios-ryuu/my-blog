@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AdminCategory, AdminPost, AdminTag } from "@/types/admin";
 import type { DocsConfig } from "@/data/docs-content";
+import type { OverlayEffectsStore } from "@/config/overlay-effects";
 import { useUser } from "@/contexts/UserContext";
 
 const EMPTY_DOCS_CONFIG: DocsConfig = { items: [] };
@@ -86,6 +87,13 @@ interface AdminCacheContextValue {
     databaseLoadedAt: Date | null;
     ensureDatabaseLoaded: (onError?: (msg: string) => void) => Promise<void>;
     refreshDatabaseData: (onError?: (msg: string) => void) => Promise<void>;
+
+    // Overlay Effects (/admin)
+    overlayEffectsStore: OverlayEffectsStore | null;
+    setOverlayEffectsStore: (store: OverlayEffectsStore) => void;
+    isOverlayEffectsLoading: boolean;
+    hasLoadedOverlayEffects: boolean;
+    ensureOverlayEffectsLoaded: () => Promise<OverlayEffectsStore | null>;
 }
 
 const AdminCacheContext = createContext<AdminCacheContextValue | null>(null);
@@ -109,10 +117,10 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         setIsAdminLoading(true);
         try {
             const [postsRes, tagsRes, categoriesRes, docsRes] = await Promise.all([
-                fetch("/api/admin/posts?pageSize=500"),
-                fetch("/api/admin/tags"),
-                fetch("/api/admin/categories"),
-                fetch("/api/admin/docs"),
+                fetch("/api/admin/posts?pageSize=500", { cache: "no-store" }),
+                fetch("/api/admin/tags", { cache: "no-store" }),
+                fetch("/api/admin/categories", { cache: "no-store" }),
+                fetch("/api/admin/docs", { cache: "no-store" }),
             ]);
             const [postsJson, tagsJson, categoriesJson, docsJson] = await Promise.all([
                 postsRes.json(),
@@ -178,7 +186,7 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         try {
             const url = new URL("/api/admin/bucket", window.location.origin);
             if (prefix) url.searchParams.set("prefix", prefix);
-            const res = await fetch(url.toString());
+            const res = await fetch(url.toString(), { cache: "no-store" });
             const json = await res.json();
             if (requestId !== bucketReqIdRef.current) return null;
             if (res.ok && json.success && json.data) {
@@ -218,6 +226,45 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
     const [databaseLoadedAt, setDatabaseLoadedAt] = useState<Date | null>(null);
     const dbInFlightRef = useRef(false);
 
+    // 4. Overlay Effects state
+    const [overlayEffectsStore, setOverlayEffectsStoreState] = useState<OverlayEffectsStore | null>(null);
+    const [isOverlayEffectsLoading, setIsOverlayEffectsLoading] = useState(false);
+    const [hasLoadedOverlayEffects, setHasLoadedOverlayEffects] = useState(false);
+    const overlayInFlightRef = useRef<Promise<OverlayEffectsStore | null> | null>(null);
+
+    const setOverlayEffectsStore = useCallback((nextStore: OverlayEffectsStore) => {
+        setOverlayEffectsStoreState(nextStore);
+        setHasLoadedOverlayEffects(true);
+    }, []);
+
+    const ensureOverlayEffectsLoaded = useCallback(async (): Promise<OverlayEffectsStore | null> => {
+        if (hasLoadedOverlayEffects) return overlayEffectsStore;
+        if (overlayInFlightRef.current) return overlayInFlightRef.current;
+
+        const request = (async () => {
+            setIsOverlayEffectsLoading(true);
+            try {
+                const res = await fetch("/api/admin/overlay-effects", { cache: "no-store" });
+                const json = await res.json();
+                if (json.success && json.data) {
+                    const loaded = json.data as OverlayEffectsStore;
+                    setOverlayEffectsStoreState(loaded);
+                    setHasLoadedOverlayEffects(true);
+                    return loaded;
+                }
+            } catch {
+                // Keep initial SSR public config intact if fetch fails
+            } finally {
+                setIsOverlayEffectsLoading(false);
+                overlayInFlightRef.current = null;
+            }
+            return null;
+        })();
+
+        overlayInFlightRef.current = request;
+        return request;
+    }, [hasLoadedOverlayEffects, overlayEffectsStore]);
+
     useEffect(() => {
         if (user) return;
         setPosts([]);
@@ -232,6 +279,9 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         setDatabaseData(EMPTY_DB_DATA);
         setHasLoadedDatabase(false);
         setDatabaseLoadedAt(null);
+        setOverlayEffectsStoreState(null);
+        setHasLoadedOverlayEffects(false);
+        overlayInFlightRef.current = null;
     }, [user]);
 
     const refreshDatabaseData = useCallback(async (onError?: (msg: string) => void) => {
@@ -239,7 +289,7 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         dbInFlightRef.current = true;
         setIsDatabaseLoading(true);
         try {
-            const res = await fetch("/api/admin/data");
+            const res = await fetch("/api/admin/data", { cache: "no-store" });
             const json = await res.json();
             if (json.success && json.data) {
                 setDatabaseData(json.data);
@@ -286,6 +336,11 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 databaseLoadedAt,
                 ensureDatabaseLoaded,
                 refreshDatabaseData,
+                overlayEffectsStore,
+                setOverlayEffectsStore,
+                isOverlayEffectsLoading,
+                hasLoadedOverlayEffects,
+                ensureOverlayEffectsLoaded,
             }}
         >
             {children}

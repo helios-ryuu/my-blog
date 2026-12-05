@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { apiSuccess, handleRouteError } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth/server";
-import { getAccentColor, updateAccentColor, getBannerConfig, updateBannerConfig } from "@/lib/site-settings";
+import { getAccentColor, getBannerConfig, updateSiteSettings } from "@/lib/site-settings";
 
 export async function GET() {
     try {
@@ -17,11 +17,11 @@ export async function PATCH(request: NextRequest) {
     try {
         await requireAdmin();
         const body = await request.json().catch(() => ({}));
-        const [accentColor, bannerConfig] = await Promise.all([
-            updateAccentColor(body.accentColor),
-            body.bannerConfig != null ? updateBannerConfig(body.bannerConfig) : getBannerConfig(),
-        ]);
-        return apiSuccess({ accentColor, bannerConfig });
+        const updated = await updateSiteSettings({
+            accentColor: body.accentColor,
+            bannerConfig: body.bannerConfig,
+        });
+        return apiSuccess(updated);
     } catch (error) {
         return handleRouteError(error);
     }

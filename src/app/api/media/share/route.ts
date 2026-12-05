@@ -45,7 +45,7 @@ export async function GET(request: Request) {
 
     try {
         const object = await getMediaObject(key);
-        return createMediaStreamResponse(object);
+        return createMediaStreamResponse(object, request);
     } catch (error) {
         const status = r2ErrorStatus(error);
         return new Response(status === 404 ? "Media not found" : "Unable to load media", { status });

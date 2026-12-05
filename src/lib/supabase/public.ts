@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { fetchWithJwtClockSkewRetry } from "./fetch-retry";
 
 let cached: SupabaseClient | null = null;
 
@@ -16,6 +17,7 @@ export function createSupabasePublicClient(): SupabaseClient {
     if (!url || !key) throw new Error("Supabase public URL and publishable key are required");
 
     cached = createClient(url, key, {
+        global: { fetch: fetchWithJwtClockSkewRetry },
         auth: { persistSession: false, autoRefreshToken: false },
     });
     return cached;

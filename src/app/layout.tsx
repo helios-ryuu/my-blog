@@ -6,7 +6,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import AppShell from "@/components/layout/AppShell";
 import { SITE_NAME } from "@/config/site";
 import { getCurrentUser } from "@/lib/auth/server";
-import { getAccentColor, getBannerConfig } from "@/lib/site-settings";
+import { getAccentColor, getBannerConfig, getOverlayEffectsPublicConfig } from "@/lib/site-settings";
 import "./globals.css";
 
 const lexend = Lexend({
@@ -45,11 +45,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-    const [locale, messages, accentColor, bannerConfig, initialUser] = await Promise.all([
+    const [locale, messages, accentColor, bannerConfig, overlayEffectsConfig, initialUser] = await Promise.all([
         getLocale(),
         getMessages(),
         getAccentColor(),
         getBannerConfig(),
+        getOverlayEffectsPublicConfig(),
         getCurrentUser(),
     ]);
     const accentStyle = {
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     <AppShell
                         initialAccentColor={accentColor}
                         initialBannerConfig={bannerConfig}
+                        initialOverlayEffectsConfig={overlayEffectsConfig}
                         initialUser={initialUser}
                     >
                         {children}

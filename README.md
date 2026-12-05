@@ -21,8 +21,8 @@ Helios Space là blog cá nhân kết hợp hệ quản trị nội dung (CMS) g
 - **Trình soạn thảo thống nhất (`PostEditorModal`)**: Chế độ 2 cột Live Preview toàn màn hình cho cả tạo mới và chỉnh sửa bài viết (hỗ trợ cả URL bằng `slug` của bài nháp).
 - **Upload bài viết (`.mdx`)**: Tự động tách YAML Frontmatter (hoặc tiêu đề `# H1` đầu tiên) để lưu thành **Bản nháp (Draft)** kèm nút tải tệp mẫu.
 - **Docs Editor (`/admin` & `/docs`)**: Chỉnh sửa trực tiếp nội dung `/docs` theo từng mục với Live Preview và chèn ảnh R2, lưu qua `site_settings`.
-- **Cơ sở dữ liệu & Media R2**: Xem bảng dữ liệu có sắp xếp theo cột, sơ đồ quan hệ ER tương tác bằng `@xyflow/react` v13, cùng trình quản lý **Cloudflare R2** hỗ trợ thư mục và kiểm tra magic bytes khi tải ảnh lên.
-- **Cài đặt hệ thống**: Đổi màu Accent toàn trang (bảng màu gợi ý, đặt lại mặc định), cấu hình Banner song ngữ Việt/Anh (hỗ trợ HTML cơ bản đã làm sạch, xem trước toàn màn hình) cùng khung kiến trúc **Overlay Effects** (`OverlayEffectsLayer`) ở tầng hiển thị trên cùng.
+- **Cơ sở dữ liệu & Media R2**: Xem bảng dữ liệu có sắp xếp theo cột, sơ đồ quan hệ ER tương tác bằng `@xyflow/react` v13, cùng trình quản lý **Cloudflare R2** giữ nguyên tên tệp khi upload (kèm hộp thoại xử lý trùng tên), kéo thả tải lên, menu chuột phải (đổi tên, di chuyển thư mục, sao chép URL, xóa) và kiểm tra magic bytes.
+- **Cài đặt hệ thống**: Đổi màu Accent toàn trang (bảng màu gợi ý, đặt lại mặc định), cấu hình Banner song ngữ Việt/Anh (hỗ trợ HTML cơ bản đã làm sạch, xem trước toàn màn hình) cùng hệ thống **Overlay Effects** khai báo bằng YAML (`Particle`, `Crewmate`, `Sticky`) có syntax highlight, xem trước trực tiếp, chỉnh `Z-index` và menu bật/tắt cho người đọc.
 
 ### Bảo mật & Vận hành
 - **Xác thực Admin & Chống Brute-force**: Cookie phiên HMAC-SHA256 HTTP-only so sánh thời gian cố định (`timingSafeEqual`), kết hợp giới hạn tần suất đăng nhập sai theo IP (`429` + `Retry-After`).
@@ -39,7 +39,7 @@ Helios Space là blog cá nhân kết hợp hệ quản trị nội dung (CMS) g
 | **Đồ họa & Chuyển động** | Motion, Three.js, Postprocessing, OGL, GSAP |
 | **Cơ sở dữ liệu & Sơ đồ** | Supabase Postgres (RLS), `@xyflow/react` 13 |
 | **Lưu trữ Media** | Cloudflare R2 (`@aws-sdk/client-s3`) |
-| **Nội dung & Bảo mật** | `next-mdx-remote`, Shiki, `remark-gfm`, `marked` |
+| **Nội dung & Bảo mật** | `next-mdx-remote`, Shiki, `remark-gfm`, `marked`, `yaml` |
 | **Đa ngôn ngữ** | `next-intl` (Tiếng Việt / English) |
 | **Quản lý gói** | `pnpm` 12 |
 
@@ -59,13 +59,14 @@ src/
 │   │   ├── post/          # PostCard, PostListClient, TOC, RelatedPosts, ShareQRPopup
 │   │   └── profile/       # ProfileView & ProfileReadme
 │   ├── layout/            # AppShell, Banner, Header, NavigationPanel, OverlayEffectsLayer, Footer, PageHeader
+│   ├── overlay-effects/   # Bộ dựng hiệu ứng Particle, Crewmate & Sticky
 │   └── ui/                # Button, Select, MultiSelect, Toast, CodeBlock, WebGL & hiệu ứng UI
-├── config/                # Cấu hình điều hướng & hằng số trang
-├── contexts/              # UserContext, SiteSettingsContext, PostFilterContext, AdminCacheContext
+├── config/                # Cấu hình điều hướng, hằng số trang & đặc tả Overlay Effects
+├── contexts/              # UserContext, SiteSettingsContext, PostFilterContext, AdminCacheContext, OverlayEffectsContext
 ├── data/                  # Tài liệu mặc định hệ thống (docs-content.ts) & fallback profile
 ├── hooks/                 # Custom hooks (usePostForm, useEscapeKey, useResizablePanel,…)
 ├── i18n/                  # Cấu hình đa ngôn ngữ (vi / en)
-├── lib/                   # Auth/rate-limit/session, HTML sanitizer, DB helpers, R2 storage, MDX parser
+├── lib/                   # Auth/rate-limit/session, HTML sanitizer, DB helpers, R2 storage, MDX & YAML parser, Supabase retry
 └── types/                 # Định nghĩa kiểu TypeScript dùng chung
 
 messages/                  # Từ điển song ngữ vi.json & en.json
@@ -120,6 +121,7 @@ podman compose down
 | `R2_ACCESS_KEY_ID` | Có | Access key ID của R2 API Token |
 | `R2_SECRET_ACCESS_KEY` | Có | Secret access key của R2 API Token |
 | `R2_PUBLIC_URL` | Không | Custom domain public liên kết bucket R2 |
+| `ALLOWED_DEV_ORIGINS` | Không | Danh sách hostname dev bổ sung cho `allowedDevOrigins` (phân tách dấu phẩy) |
 
 > [!TIP]
 > Tạo nhanh mã băm mật khẩu và session secret:
@@ -135,11 +137,10 @@ podman compose down
 | Lệnh | Chức năng |
 | --- | --- |
 | `pnpm dev` | Chạy dev server tại cổng `3456` |
-| `pnpm build` | Đóng gói ứng dụng cho production |
+| `pnpm build` | Đóng gói ứng dụng cho production bằng Turbopack (`next build --turbopack`) |
 | `pnpm start` | Chạy production server sau khi build |
 | `pnpm lint` | Kiểm tra quy chuẩn mã nguồn với ESLint |
 | `pnpm typecheck` | Kiểm tra kiểu TypeScript (`tsc --noEmit`) |
-| `pnpm peers` | Kiểm tra xung đột peer dependencies |
 | `pnpm knip` | Quét tệp, export và dependency dư thừa |
 | `pnpm check` | Chạy tuần tự `typecheck`, `lint` và `build` |
 
@@ -148,4 +149,4 @@ podman compose down
 ## Tài liệu chi tiết
 
 - [Hướng dẫn viết bài & Cú pháp MDX](docs/INSTRUCTION.md): Quy chuẩn soạn thảo, YAML Frontmatter, hộp thông báo, khối code, hình ảnh và bảng.
-- [Quy trình vận hành & Phát hành](docs/PROCESSES.md): Thiết lập hệ thống, bảo mật, quản lý CMS và quy trình Git/CI-CD (`develop` → `release` → `main` & `hotfix/*`).
+- [Quy trình vận hành & Phát hành](docs/PROCESSES.md): Thiết lập hệ thống, bảo mật, quản lý CMS và quy trình Git/CI-CD (`develop` → `main` & `hotfix/*`).
