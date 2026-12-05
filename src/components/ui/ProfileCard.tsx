@@ -18,19 +18,7 @@ const round = (v: number, precision = 3): number => parseFloat(v.toFixed(precisi
 const adjust = (v: number, fMin: number, fMax: number, tMin: number, tMax: number): number =>
   round(tMin + ((tMax - tMin) * (v - fMin)) / (fMax - fMin));
 
-// Inject keyframes once
 const KEYFRAMES_ID = "pc-keyframes";
-if (typeof document !== "undefined" && !document.getElementById(KEYFRAMES_ID)) {
-  const style = document.createElement("style");
-  style.id = KEYFRAMES_ID;
-  style.textContent = `
-    @keyframes pc-holo-bg {
-      0% { background-position: 0 var(--background-y), 0 0, center; }
-      100% { background-position: 0 var(--background-y), 90% 90%, center; }
-    }
-  `;
-  document.head.appendChild(style);
-}
 
 interface ProfileCardProps {
   avatarUrl?: string;
@@ -414,7 +402,7 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
     transform: "translate3d(0, 0, 1px)",
     overflow: "hidden" as const,
     zIndex: 3,
-    background: "transparent",
+    backgroundColor: "transparent",
     backgroundSize: "cover",
     backgroundPosition: "center",
     backgroundImage: `
@@ -495,7 +483,9 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
               "rgba(0, 0, 0, 0.8) calc((var(--pointer-from-left) * 10px) - 3px) calc((var(--pointer-from-top) * 20px) - 6px) 20px -5px",
             transition: "transform 1s ease",
             transform: "translateZ(0) rotateX(0deg) rotateY(0deg)",
-            background: "rgba(0, 0, 0, 0.9)",
+            transformStyle: "flat",
+            isolation: "isolate",
+            backgroundColor: "rgba(0, 0, 0, 0.9)",
             backfaceVisibility: "hidden",
           }}
           onMouseEnter={(e) => {
@@ -615,17 +605,17 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
             {/* User Info & Contact Action Bar */}
             {showUserInfo && (
               <div
-                className="absolute z-20 flex items-center justify-between border border-white/20 shadow-2xl pointer-events-auto transition-transform duration-200"
+                className="absolute z-20 flex items-center justify-between border border-white/20 pointer-events-auto transition-transform duration-200 overflow-hidden"
                 style={{
                   bottom: "20px",
                   left: "20px",
                   right: "20px",
-                  background: "rgba(10, 10, 20, 0.72)",
-                  backdropFilter: "blur(20px)",
-                  WebkitBackdropFilter: "blur(20px)",
+                  background: "linear-gradient(135deg, rgba(14, 17, 30, 0.9) 0%, rgba(10, 12, 22, 0.85) 100%)",
+                  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 28px rgba(0, 0, 0, 0.45)",
                   borderRadius: "16px",
                   padding: "12px 14px",
-                  transform: "translateZ(30px)",
+                  isolation: "isolate",
+                  transform: "translateZ(0)",
                 }}
               >
                 <div className="flex items-center gap-3">
@@ -655,7 +645,7 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
                   </div>
                 </div>
                 <button
-                  className="border border-white/20 rounded-lg px-4 py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 hover:border-white/40 cursor-pointer backdrop-blur-md transition-all duration-200 ease-out hover:-translate-y-px active:translate-y-0 shadow-sm"
+                  className="border border-white/20 rounded-lg px-4 py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 hover:border-white/40 cursor-pointer transition-all duration-200 ease-out hover:-translate-y-px active:translate-y-0 shadow-sm"
                   onClick={handleContactClick}
                   type="button"
                   aria-label={`Contact ${name || "user"}`}

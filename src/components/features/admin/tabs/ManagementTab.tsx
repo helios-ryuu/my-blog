@@ -271,132 +271,134 @@ export default function ManagementTab({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Unified Series Card */}
-                    <div className="rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 space-y-3 flex flex-col justify-between">
-                        <div className="space-y-3">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
-                                        <BookOpen size={16} />
-                                    </div>
-                                    <div>
+                    <div className="rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 flex flex-col justify-between gap-3">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex flex-1 items-start gap-2.5 min-w-0">
+                                <div className="flex h-8 w-8 shrink-0 mt-0.5 items-center justify-center rounded-lg bg-accent/15 text-accent">
+                                    <BookOpen size={16} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5 min-h-5">
                                         <h4 className="text-sm font-semibold text-foreground">
                                             {t("seriesManagementTitle")}
                                         </h4>
-                                        <p className="text-xs text-foreground/55">
-                                            {selectedSeries?.post_count
-                                                ? t("seriesDeleteBlocked", { count: selectedSeries.post_count })
-                                                : t("seriesManagementDesc")}
-                                        </p>
                                     </div>
+                                    <p className="mt-0.5 sm:max-w-[75%] text-xs leading-relaxed text-foreground/55">
+                                        {selectedSeries?.post_count
+                                            ? t("seriesDeleteBlocked", { count: selectedSeries.post_count })
+                                            : t("seriesManagementDesc")}
+                                    </p>
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="primary"
-                                    size="sm"
-                                    icon={<Plus size={13} />}
-                                    onClick={onAddSeries}
-                                >
-                                    {tCommon("create")}
-                                </Button>
                             </div>
-
-                            <SeriesAdvancedSelector value={selectedSeries} onChange={setSelectedSeries} />
+                            <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                icon={<Plus size={13} />}
+                                onClick={onAddSeries}
+                            >
+                                {tCommon("create")}
+                            </Button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                            <button
-                                type="button"
-                                disabled={!selectedSeries}
-                                onClick={() => selectedSeries && onEditSeries(selectedSeries)}
-                                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-xs font-semibold text-white transition-colors hover:bg-accent/90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                <Edit2 size={13} />
-                                <span>{tCommon("edit")}</span>
-                            </button>
-                            <button
-                                type="button"
-                                disabled={!selectedSeries || selectedSeries.post_count > 0}
-                                onClick={() =>
-                                    selectedSeries &&
-                                    onDeleteConfirm({
-                                        type: "series",
-                                        id: selectedSeries.id,
-                                        name: selectedSeries.name,
-                                        slug: selectedSeries.slug,
-                                        postCount: selectedSeries.post_count,
-                                    })
-                                }
-                                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-500/35 bg-red-500/10 px-3 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                <Trash2 size={13} />
-                                <span>{tCommon("delete")}</span>
-                            </button>
+                        <div className="space-y-3">
+                            <SeriesAdvancedSelector value={selectedSeries} onChange={setSelectedSeries} />
+
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    disabled={!selectedSeries}
+                                    onClick={() => selectedSeries && onEditSeries(selectedSeries)}
+                                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-xs font-semibold text-white transition-colors hover:bg-accent/90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                    <Edit2 size={13} />
+                                    <span>{tCommon("edit")}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!selectedSeries || selectedSeries.post_count > 0}
+                                    onClick={() =>
+                                        selectedSeries &&
+                                        onDeleteConfirm({
+                                            type: "series",
+                                            id: selectedSeries.id,
+                                            name: selectedSeries.name,
+                                            slug: selectedSeries.slug,
+                                            postCount: selectedSeries.post_count,
+                                        })
+                                    }
+                                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-500/35 bg-red-500/10 px-3 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                    <Trash2 size={13} />
+                                    <span>{tCommon("delete")}</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
                     {/* Unified Tags Card */}
-                    <div className="rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 space-y-3 flex flex-col justify-between">
-                        <div className="space-y-3">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/15 text-blue-500">
-                                        <Tag size={16} />
-                                    </div>
-                                    <div>
-                                        <div className="flex items-center gap-1.5">
-                                            <h4 className="text-sm font-semibold text-foreground">
-                                                {t("tagsManagementTitle")}
-                                            </h4>
-                                            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-400">
-                                                {tags.length}
-                                            </span>
-                                        </div>
-                                        <p className="text-xs text-foreground/55">
-                                            {t("tagsManagementDesc")}
-                                        </p>
-                                    </div>
+                    <div className="rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 flex flex-col justify-between gap-3">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="flex flex-1 items-start gap-2.5 min-w-0">
+                                <div className="flex h-8 w-8 shrink-0 mt-0.5 items-center justify-center rounded-lg bg-blue-500/15 text-blue-500">
+                                    <Tag size={16} />
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="primary"
-                                    size="sm"
-                                    icon={<Plus size={13} />}
-                                    onClick={onAddTag}
-                                >
-                                    {tCommon("create")}
-                                </Button>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5 min-h-5">
+                                        <h4 className="text-sm font-semibold text-foreground">
+                                            {t("tagsManagementTitle")}
+                                        </h4>
+                                        <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-400">
+                                            {tags.length}
+                                        </span>
+                                    </div>
+                                    <p className="mt-0.5 sm:max-w-[75%] text-xs leading-relaxed text-foreground/55">
+                                        {t("tagsManagementDesc")}
+                                    </p>
+                                </div>
                             </div>
-
-                            <TagAdvancedSelector value={selectedTag} tags={tags} onChange={setSelectedTag} />
+                            <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                icon={<Plus size={13} />}
+                                onClick={onAddTag}
+                            >
+                                {tCommon("create")}
+                            </Button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                            <button
-                                type="button"
-                                disabled={!selectedTag}
-                                onClick={() => selectedTag && onEditTag(selectedTag)}
-                                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-blue-500 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                <Edit2 size={13} />
-                                <span>{tCommon("edit")}</span>
-                            </button>
-                            <button
-                                type="button"
-                                disabled={!selectedTag}
-                                onClick={() => {
-                                    if (!selectedTag) return;
-                                    onDeleteConfirm({
-                                        type: "tag",
-                                        id: selectedTag.id,
-                                        name: selectedTag.name,
-                                        slug: selectedTag.slug,
-                                    });
-                                }}
-                                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-500/35 bg-red-500/10 px-3 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                            >
-                                <Trash2 size={13} />
-                                <span>{tCommon("delete")}</span>
-                            </button>
+                        <div className="space-y-3">
+                            <TagAdvancedSelector value={selectedTag} tags={tags} onChange={setSelectedTag} />
+
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    disabled={!selectedTag}
+                                    onClick={() => selectedTag && onEditTag(selectedTag)}
+                                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-blue-500 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                    <Edit2 size={13} />
+                                    <span>{tCommon("edit")}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!selectedTag}
+                                    onClick={() => {
+                                        if (!selectedTag) return;
+                                        onDeleteConfirm({
+                                            type: "tag",
+                                            id: selectedTag.id,
+                                            name: selectedTag.name,
+                                            slug: selectedTag.slug,
+                                        });
+                                    }}
+                                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-red-500/35 bg-red-500/10 px-3 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                >
+                                    <Trash2 size={13} />
+                                    <span>{tCommon("delete")}</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

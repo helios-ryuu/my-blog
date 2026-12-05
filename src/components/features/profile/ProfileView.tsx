@@ -48,10 +48,10 @@ export default function ProfileView({ readmeHtml }: ProfileViewProps) {
             </div>
 
             {/* Foreground Content */}
-            <div className="relative z-10 mx-auto max-w-[1560px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            <div className="relative z-10 mx-auto max-w-[1560px] px-4 pt-4 pb-8 sm:px-6 sm:pt-5.5 sm:pb-10 lg:px-8">
                 <div className="grid grid-cols-1 items-start gap-6 lg:gap-8 xl:gap-10 lg:grid-cols-12">
                     {/* Left Column: Interactive 3D Tilt Profile Card */}
-                    <div className="flex flex-col items-center justify-center lg:col-span-4 lg:sticky lg:top-8">
+                    <div className="flex flex-col items-center justify-center lg:col-span-4 lg:sticky lg:top-16">
                         <ProfileCard
                             name="Helios"
                             title="DevOps Engineer"

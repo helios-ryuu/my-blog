@@ -1,26 +1,19 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - develop
-      - release
-      - main
-      - "hotfix/**"
   pull_request:
     branches:
-      - develop
-      - release
       - main
-      - "hotfix/**"
+      - develop
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
-    name: Typecheck, Lint & Build
+    name: Lint & Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -39,25 +32,55 @@ jobs:
           node-version: 24
           cache: "pnpm"
 
-      - name: Cache Next.js build
+      - name: Cache Next.js & ESLint
         uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/.next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('src/**') }}
+          path: |
+            ${{ github.workspace }}/.next/cache
+            ${{ github.workspace }}/.eslintcache
+          key: ${{ runner.os }}-build-turbopack-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs', 'next.config.ts') }}-${{ hashFiles('src/**', 'messages/**') }}
           restore-keys: |
-            ${{ runner.os }}-nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            ${{ runner.os }}-build-turbopack-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs', 'next.config.ts') }}-
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
 
-      - name: Run TypeScript typecheck
-        run: pnpm typecheck
-
-      - name: Run ESLint
-        run: pnpm lint
-
-      - name: Build production application
+      - name: Run ESLint and Turbopack Build in parallel
         env:
+          NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SITE_URL: "https://space.helios.id.vn"
           SESSION_SECRET: "ci-build-verification-placeholder-secret-32b"
-        run: pnpm build
+        run: |
+          set +e
+          pnpm exec eslint --cache > /tmp/eslint.log 2>&1 &
+          ESLINT_PID=$!
+
+          pnpm build > /tmp/build.log 2>&1 &
+          BUILD_PID=$!
+
+          wait "$ESLINT_PID"
+          ESLINT_EXIT=$?
+          wait "$BUILD_PID"
+          BUILD_EXIT=$?
+
+          if [ "$ESLINT_EXIT" -eq 0 ]; then
+            echo "::group::ESLint output (passed)"
+            cat /tmp/eslint.log
+            echo "::endgroup::"
+          else
+            echo "::error::ESLint failed with exit code ${ESLINT_EXIT}"
+            cat /tmp/eslint.log
+          fi
+
+          if [ "$BUILD_EXIT" -eq 0 ]; then
+            echo "::group::Next.js Turbopack Build output (passed)"
+            cat /tmp/build.log
+            echo "::endgroup::"
+          else
+            echo "::error::Next.js Turbopack Build failed with exit code ${BUILD_EXIT}"
+            cat /tmp/build.log
+          fi
+
+          if [ "$ESLINT_EXIT" -ne 0 ] || [ "$BUILD_EXIT" -ne 0 ]; then
+            exit 1
+          fi

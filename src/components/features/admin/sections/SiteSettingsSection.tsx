@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { Check, Eye, Flag, Palette, RotateCcw, SlidersHorizontal, Type, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSiteSettings } from "@/contexts/SiteSettingsContext";
@@ -35,6 +36,80 @@ function normalizeBanner(config?: BannerConfig | null): BannerConfig {
     };
 }
 
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+interface AutoWrapFieldProps {
+    id: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    spellCheck?: boolean;
+    stripNewlines?: "space" | "none" | false;
+    className: string;
+}
+
+/** Auto-growing single-value textarea so long strings wrap instead of clipping horizontally. */
+function AutoWrapField({
+    id,
+    value,
+    onChange,
+    placeholder,
+    spellCheck,
+    stripNewlines = "space",
+    className,
+}: AutoWrapFieldProps) {
+    const ref = useRef<HTMLTextAreaElement>(null);
+
+    const syncHeight = useCallback(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.style.height = "0px";
+        const borderHeight = el.offsetHeight - el.clientHeight;
+        el.style.height = `${el.scrollHeight + borderHeight}px`;
+    }, []);
+
+    useIsomorphicLayoutEffect(() => {
+        syncHeight();
+    }, [value, syncHeight]);
+
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || typeof ResizeObserver === "undefined") return;
+        let lastWidth = el.clientWidth;
+        const observer = new ResizeObserver(() => {
+            if (el.clientWidth !== lastWidth) {
+                lastWidth = el.clientWidth;
+                syncHeight();
+            }
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [syncHeight]);
+
+    function sanitize(raw: string): string {
+        if (!stripNewlines) return raw;
+        return raw.replace(/[\r\n]+/g, stripNewlines === "space" ? " " : "");
+    }
+
+    return (
+        <textarea
+            ref={ref}
+            id={id}
+            rows={1}
+            value={value}
+            spellCheck={spellCheck}
+            placeholder={placeholder}
+            onKeyDown={(e) => {
+                if (stripNewlines && e.key === "Enter") {
+                    e.preventDefault();
+                }
+            }}
+            onChange={(e) => onChange(sanitize(e.target.value))}
+            className={`block w-full resize-none overflow-hidden ${className}`}
+        />
+    );
+}
+
 function ColorField({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
     const inputId = useId();
     const pickerValue = HEX_COLOR.test(value) ? value : "#000000";
@@ -52,8 +127,8 @@ function ColorField({ value, onChange, label }: { value: string; onChange: (v: s
                         : "border-red-500/80 focus-within:border-red-500"
                 }`}
             >
-                <label className="relative h-6 w-6 shrink-0 cursor-pointer overflow-hidden rounded border border-(--border-color)/80">
-                    <span className="absolute inset-0.5 rounded-xs" style={{ backgroundColor: pickerValue }} />
+                <label className="relative h-6 w-6 shrink-0 cursor-pointer overflow-hidden rounded-full border border-(--border-color)/80">
+                    <span className="absolute inset-0" style={{ backgroundColor: pickerValue }} />
                     <input
                         type="color"
                         value={pickerValue}
@@ -107,6 +182,7 @@ function ToggleSwitch({
 }
 
 export default function SiteSettingsSection() {
+    const router = useRouter();
     const t = useTranslations("admin");
     const tCommon = useTranslations("common");
     const { accentColor, setAccentColor, bannerConfig, setBannerConfig } = useSiteSettings();
@@ -176,6 +252,7 @@ export default function SiteSettingsSection() {
             setDraft(result.data.accentColor);
             setBannerConfig(result.data.bannerConfig);
             setBannerDraft(normalizeBanner(result.data.bannerConfig));
+            router.refresh();
             showToast("success", t("bannerSaveSuccess"));
         } catch (error) {
             showToast("error", error instanceof Error ? error.message : t("settingsSaveError"));
@@ -260,10 +337,10 @@ export default function SiteSettingsSection() {
 
                     <div className="flex items-center gap-2.5">
                         <label
-                            className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-(--border-color) bg-background shadow-2xs"
+                            className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-full border border-(--border-color) shadow-2xs"
                             title={t("accentPickerLabel")}
                         >
-                            <span className="absolute inset-1 rounded" style={{ backgroundColor: isAccentValid ? draft : accentColor }} />
+                            <span className="absolute inset-0" style={{ backgroundColor: isAccentValid ? draft : accentColor }} />
                             <input
                                 type="color"
                                 value={isAccentValid ? draft : accentColor}
@@ -335,7 +412,7 @@ export default function SiteSettingsSection() {
                             {t("bannerTitle")}
                         </h3>
                         <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                                 bannerDraft.enabled
                                     ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-500"
                                     : "border-(--border-color) bg-foreground/5 text-foreground/50"
@@ -372,9 +449,9 @@ export default function SiteSettingsSection() {
                                     </span>
                                 </div>
                                 <span
-                                    className="h-2.5 w-16 shrink-0 rounded-full border border-white/15 shadow-2xs"
+                                    className="h-2.5 w-16 shrink-0 rounded-full bg-no-repeat ring-1 ring-inset ring-white/15 shadow-2xs"
                                     style={{
-                                        background: `linear-gradient(to right, ${previewColor1}, ${previewColor2}, ${previewColor3})`,
+                                        backgroundImage: `linear-gradient(to right, ${previewColor1}, ${previewColor2}, ${previewColor3})`,
                                     }}
                                     aria-hidden="true"
                                 />
@@ -451,17 +528,18 @@ export default function SiteSettingsSection() {
                                                 })}
                                             </div>
                                         </div>
-                                        <input
+                                        <AutoWrapField
                                             id={bannerContentId}
                                             value={contentObj[editLang]}
-                                            onChange={(e) =>
+                                            onChange={(nextValue) =>
                                                 setBannerDraft({
                                                     ...bannerDraft,
-                                                    content: { ...contentObj, [editLang]: e.target.value },
+                                                    content: { ...contentObj, [editLang]: nextValue },
                                                 })
                                             }
+                                            stripNewlines="space"
                                             placeholder={t("bannerContentPlaceholder")}
-                                            className="h-9 w-full rounded-lg border border-(--border-color) bg-background px-3 text-sm outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                                            className="min-h-9 rounded-md border border-(--border-color) bg-background px-3 py-2 text-sm leading-snug break-words outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                                         />
                                     </div>
 
@@ -484,28 +562,31 @@ export default function SiteSettingsSection() {
                                                     <label htmlFor={bannerBtnLabelId} className="text-[11px] font-medium text-foreground/75">
                                                         {t("bannerButtonText")} ({editLang.toUpperCase()})
                                                     </label>
-                                                    <input
+                                                    <AutoWrapField
                                                         id={bannerBtnLabelId}
                                                         value={buttonTextObj[editLang]}
-                                                        onChange={(e) =>
+                                                        onChange={(nextValue) =>
                                                             setBannerDraft({
                                                                 ...bannerDraft,
-                                                                buttonText: { ...buttonTextObj, [editLang]: e.target.value },
+                                                                buttonText: { ...buttonTextObj, [editLang]: nextValue },
                                                             })
                                                         }
-                                                        className="h-8 w-full rounded-md border border-(--border-color) bg-background px-2.5 text-xs outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                                                        stripNewlines="space"
+                                                        className="min-h-8 rounded-md border border-(--border-color) bg-background px-2.5 py-1.5 text-xs leading-snug break-words outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                                                     />
                                                 </div>
                                                 <div className="flex flex-col gap-1">
                                                     <label htmlFor={bannerBtnLinkId} className="text-[11px] font-medium text-foreground/75">
                                                         {t("bannerButtonLink")}
                                                     </label>
-                                                    <input
+                                                    <AutoWrapField
                                                         id={bannerBtnLinkId}
                                                         value={bannerDraft.buttonLink}
-                                                        onChange={(e) => setBannerDraft({ ...bannerDraft, buttonLink: e.target.value })}
+                                                        onChange={(nextValue) => setBannerDraft({ ...bannerDraft, buttonLink: nextValue })}
+                                                        stripNewlines="none"
+                                                        spellCheck={false}
                                                         placeholder="https://..."
-                                                        className="h-8 w-full rounded-md border border-(--border-color) bg-background px-2.5 font-mono text-xs outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+                                                        className="min-h-8 rounded-md border border-(--border-color) bg-background px-2.5 py-1.5 font-mono text-xs leading-snug break-all outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                                                     />
                                                 </div>
                                             </div>
@@ -535,27 +616,32 @@ export default function SiteSettingsSection() {
 
                                     {bannerDraft.hasButton && (
                                         <div className="space-y-3 pt-3 border-t border-(--border-color)/50">
-                                            <div className="grid grid-cols-3 gap-2">
-                                                <ColorField
-                                                    label={t("bannerButtonBg")}
-                                                    value={bannerDraft.buttonBgColor}
-                                                    onChange={(v) => setBannerDraft({ ...bannerDraft, buttonBgColor: v })}
-                                                />
-                                                <ColorField
-                                                    label={t("bannerButtonColor")}
-                                                    value={bannerDraft.buttonTextColor}
-                                                    onChange={(v) => setBannerDraft({ ...bannerDraft, buttonTextColor: v })}
-                                                />
-                                                <ColorField
-                                                    label={t("bannerButtonBorder")}
-                                                    value={bannerDraft.buttonBorderColor ?? bannerDraft.buttonBgColor}
-                                                    onChange={(v) => setBannerDraft({ ...bannerDraft, buttonBorderColor: v })}
-                                                />
+                                            <div className="space-y-1.5">
+                                                <span className="block text-xs font-medium text-foreground/80">
+                                                    {t("bannerButtonStyle")}
+                                                </span>
+                                                <div className="grid grid-cols-3 gap-2">
+                                                    <ColorField
+                                                        label={t("bannerButtonBg")}
+                                                        value={bannerDraft.buttonBgColor}
+                                                        onChange={(v) => setBannerDraft({ ...bannerDraft, buttonBgColor: v })}
+                                                    />
+                                                    <ColorField
+                                                        label={t("bannerButtonColor")}
+                                                        value={bannerDraft.buttonTextColor}
+                                                        onChange={(v) => setBannerDraft({ ...bannerDraft, buttonTextColor: v })}
+                                                    />
+                                                    <ColorField
+                                                        label={t("bannerButtonBorder")}
+                                                        value={bannerDraft.buttonBorderColor ?? bannerDraft.buttonBgColor}
+                                                        onChange={(v) => setBannerDraft({ ...bannerDraft, buttonBorderColor: v })}
+                                                    />
+                                                </div>
                                             </div>
 
                                             <div className="space-y-1">
-                                                <div className="flex items-center justify-between text-xs">
-                                                    <span className="font-medium text-foreground/75">{t("bannerButtonOpacity")}</span>
+                                                <div className="flex items-center justify-between text-[11px]">
+                                                    <span className="font-medium text-foreground/70">{t("bannerButtonOpacity")}</span>
                                                     <span className="font-mono text-[11px] text-accent">{bannerDraft.buttonOpacity ?? 100}%</span>
                                                 </div>
                                                 <ElasticSlider

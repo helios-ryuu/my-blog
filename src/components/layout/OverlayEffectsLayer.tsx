@@ -1,35 +1,32 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useOverlayEffects } from "@/contexts/OverlayEffectsContext";
+import { useMounted } from "@/hooks";
+
+const ParticleOverlay = dynamic(() => import("@/components/overlay-effects/ParticleOverlay"), {
+    ssr: false,
+});
+
+const CrewmateOverlay = dynamic(() => import("@/components/overlay-effects/CrewmateOverlay"), {
+    ssr: false,
+});
+
+const StickyOverlay = dynamic(() => import("@/components/overlay-effects/StickyOverlay"), {
+    ssr: false,
+});
+
 /**
  * Global top-most Overlay Effects layer (`z-[10000]`).
  *
- * Reserved for site-wide visual overlays rendered above every page, header,
- * banner, modal, and toast (e.g., falling snow, roaming pets, seasonal or
- * custom interactive overlays).
- *
- * Uses `pointer-events-none` at the layer root so page interactions remain
- * unobstructed; future interactive overlays (such as a clickable pet) can
- * opt in per-element with `pointer-events-auto`.
- *
- * TODO(overlay-effects): Connect to `SiteSettingsContext` / `site_settings`
- * (`overlay_effects_config`) once effect controls are built in `OverlayEffectsSection`.
+ * Dynamically mounts active `Particle`, `Crewmate`, and `Sticky` effects
+ * ordered by `spec.zIndex`. Pauses automatically while the Admin Preview modal is open.
  */
-type OverlayEffectId = "none" | "snow" | "pet";
-
-interface OverlayEffectsConfig {
-    enabled: boolean;
-    activeEffect: OverlayEffectId;
-}
-
-const DEFAULT_OVERLAY_EFFECTS_CONFIG: OverlayEffectsConfig = {
-    enabled: false,
-    activeEffect: "none",
-};
-
 export default function OverlayEffectsLayer() {
-    const config: OverlayEffectsConfig = DEFAULT_OVERLAY_EFFECTS_CONFIG;
+    const mounted = useMounted();
+    const { config, activeItems, assetRevision, isPreviewModalOpen } = useOverlayEffects();
 
-    if (!config.enabled || config.activeEffect === "none") {
+    if (!mounted || isPreviewModalOpen || activeItems.length === 0) {
         return null;
     }
 
@@ -37,10 +34,40 @@ export default function OverlayEffectsLayer() {
         <div
             id="app-overlay-effects-layer"
             aria-hidden="true"
-            data-overlay-effect={config.activeEffect}
+            data-overlay-effects={activeItems.map((item) => item.manifest.metadata.name).join(",")}
             className="pointer-events-none fixed inset-0 z-[10000] overflow-hidden"
         >
-            {/* Future overlay effect renderers mount here (interactive elements opt in with pointer-events-auto). */}
+            {activeItems.map((item) => {
+                if (item.manifest.kind === "Particle") {
+                    return (
+                        <ParticleOverlay
+                            key={item.id}
+                            spec={item.manifest.spec}
+                            global={config.global}
+                            assetRevision={assetRevision}
+                        />
+                    );
+                }
+                if (item.manifest.kind === "Sticky") {
+                    return (
+                        <StickyOverlay
+                            key={item.id}
+                            spec={item.manifest.spec}
+                            global={config.global}
+                            assetRevision={assetRevision}
+                        />
+                    );
+                }
+                return (
+                    <CrewmateOverlay
+                        key={item.id}
+                        spec={item.manifest.spec}
+                        global={config.global}
+                        label={item.manifest.metadata.name}
+                        assetRevision={assetRevision}
+                    />
+                );
+            })}
         </div>
     );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
     BookOpen,
     Check,
@@ -46,6 +47,7 @@ export default function DocsEditorModal({
     onSaved,
     onShowToast,
 }: DocsEditorModalProps) {
+    const router = useRouter();
     const t = useTranslations("admin");
     const tCommon = useTranslations("common");
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -215,6 +217,7 @@ export default function DocsEditorModal({
                 throw new Error(json.message || t("docsSaveError"));
             }
             onSaved(json.data as DocsConfig);
+            router.refresh();
             onShowToast?.("success", t("docsSaveSuccess"));
             onClose();
         } catch (err) {

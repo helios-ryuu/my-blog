@@ -13,6 +13,8 @@ import OverlayEffectsLayer from "@/components/layout/OverlayEffectsLayer";
 import PageLoadingShell from "@/components/layout/PageLoadingShell";
 import dynamic from "next/dynamic";
 import { ToastProvider } from "@/components/ui/Toast";
+import { AdminCacheProvider } from "@/contexts/AdminCacheContext";
+import { OverlayEffectsProvider } from "@/contexts/OverlayEffectsContext";
 import { SiteSettingsProvider, useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { isSafeUrl, sanitizeBannerHtml } from "@/lib/sanitize-html";
 
@@ -20,6 +22,7 @@ const HomeBackground = dynamic(() => import("@/components/ui/HomeBackground"), {
 const PostBackground = dynamic(() => import("@/components/ui/PostBackground"), { ssr: false });
 import { UserProvider } from "@/contexts/UserContext";
 import { DEFAULT_BANNER_CONFIG, type BannerConfig } from "@/config/site";
+import type { OverlayEffectsPublicConfig } from "@/config/overlay-effects";
 import { NAVIGATION_START_EVENT, startNavigationLoading } from "@/lib/navigation-loading";
 import { PostFilterProvider } from "@/contexts/PostFilterContext";
 import type { User } from "@/types/user";
@@ -189,7 +192,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                     <div className="relative flex-1 md:min-h-0">
                         <main className={`md:h-full md:overflow-auto ${isHomePage || isPostPage || isProfilePage ? "bg-transparent" : "bg-background"}`}>
                             <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)]">
-                                <div className={`min-h-0 flex-1 ${!isHomePage && !isPostRoute && !isDocsRoute && !isProfilePage && !isPostEditorPage ? "pt-3 sm:pt-4 md:pt-8 lg:pt-10" : ""}`}>
+                                <div className={`min-h-0 flex-1 ${!isHomePage && !isPostRoute && !isDocsRoute && !isPostEditorPage ? "pt-3 sm:pt-4 md:pt-8 lg:pt-10" : ""}`}>
                                     {navigationTarget ? <PageLoadingShell /> : children}
                                 </div>
                                 {!isPostEditorPage && <Footer />}
@@ -206,22 +209,28 @@ export default function AppShell({
     children,
     initialAccentColor,
     initialBannerConfig,
+    initialOverlayEffectsConfig,
     initialUser,
 }: {
     children: React.ReactNode;
     initialAccentColor: string;
     initialBannerConfig?: BannerConfig;
+    initialOverlayEffectsConfig?: OverlayEffectsPublicConfig;
     initialUser?: User | null;
 }) {
     return (
         <ThemeProvider attribute="class" defaultTheme="dark" storageKey="helios-blog-theme" enableSystem={false} enableColorScheme={false}>
             <SiteSettingsProvider initialAccentColor={initialAccentColor} initialBannerConfig={initialBannerConfig}>
-                <UserProvider initialUser={initialUser}>
-                    <ToastProvider>
-                        <AppShellContent>{children}</AppShellContent>
-                        <OverlayEffectsLayer />
-                    </ToastProvider>
-                </UserProvider>
+                <OverlayEffectsProvider initialConfig={initialOverlayEffectsConfig}>
+                    <UserProvider initialUser={initialUser}>
+                        <AdminCacheProvider>
+                            <ToastProvider>
+                                <AppShellContent>{children}</AppShellContent>
+                                <OverlayEffectsLayer />
+                            </ToastProvider>
+                        </AdminCacheProvider>
+                    </UserProvider>
+                </OverlayEffectsProvider>
             </SiteSettingsProvider>
         </ThemeProvider>
     );

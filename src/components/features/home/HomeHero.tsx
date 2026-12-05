@@ -55,7 +55,7 @@ export default function HomeHero({
                 <div className="w-full max-w-4xl sm:max-w-5xl px-2 sm:px-4">
                     <SplitText
                         text={heroLead}
-                        className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-[3.85rem] leading-tight sm:leading-[1.35] font-semibold tracking-tight text-foreground text-center"
+                        className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-[3.85rem] leading-tight sm:leading-[1.4] font-semibold tracking-tight text-foreground text-center"
                         delay={35}
                         duration={0.7}
                         ease="power3.out"

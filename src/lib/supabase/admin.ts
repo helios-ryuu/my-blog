@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { fetchWithJwtClockSkewRetry } from "./fetch-retry";
 
 let cached: SupabaseClient | null = null;
 
@@ -15,6 +16,9 @@ export function createSupabaseAdminClient(): SupabaseClient {
         url,
         secretKey,
         {
+            global: {
+                fetch: fetchWithJwtClockSkewRetry,
+            },
             auth: {
                 persistSession: false,
                 autoRefreshToken: false,

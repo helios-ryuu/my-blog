@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useToast } from "@/components/ui/Toast";
 import { useAdminCache, formatLoadedTime } from "@/contexts/AdminCacheContext";
@@ -18,6 +19,7 @@ const UploadPostModal = dynamic(() => import("@/components/features/admin/modals
 const DocsEditorModal = dynamic(() => import("@/components/features/admin/modals/DocsEditorModal"), { ssr: false });
 
 export default function AdminPage() {
+    const router = useRouter();
     const { showToast } = useToast();
     const t = useTranslations("admin");
     const tDelete = useTranslations("deletePopup");
@@ -46,8 +48,9 @@ export default function AdminPage() {
     const [editPostId, setEditPostId] = useState<number | null>(null);
 
     const handleRefresh = useCallback(() => {
+        router.refresh();
         void refreshAdminData((msg) => showToast("error", msg || t("loadError")));
-    }, [refreshAdminData, showToast, t]);
+    }, [refreshAdminData, router, showToast, t]);
 
     useEffect(() => {
         void ensureAdminLoaded((msg) => showToast("error", msg || t("loadError")));

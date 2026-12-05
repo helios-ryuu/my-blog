@@ -86,9 +86,13 @@
   --background-hover: #f4f4f5;
   --foreground: #27272a;
 
-  /* Accent Light: Làm tối nhẹ trong không gian oklab để giữ sắc độ cam/custom và đạt độ tương phản tốt trên nền trắng */
-  --accent: color-mix(in oklab, var(--site-accent, #ea580c) 85%, #000000);
-  --accent-hover: color-mix(in oklab, var(--site-accent, #ea580c) 72%, #000000);
+  /* Accent Light: Giữ trọn sắc độ tươi sáng của màu gốc trên nền trắng */
+  --accent: var(--site-accent, #ea580c);
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, #000000);
+
+  @supports (color: oklch(from red l c h)) {
+    --accent: oklch(from var(--site-accent, #ea580c) clamp(0.56, calc(l + 0.05), 0.65) min(0.26, calc(c * 1.1)) h);
+  }
 
   --border-color: #e4e4e7;
   --border-color-hover: #d4d4d8;
@@ -515,20 +519,43 @@ body {
   }
 
   /* Badge and social link groups */
-  .profile-readme-prose [data-importer="profile-views"],
-  .profile-readme-prose [data-importer="socials"] {
+  .profile-readme-prose div[data-importer="profile-views"],
+  .profile-readme-prose div[data-importer="socials"] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
   }
 
-  .profile-readme-prose [data-importer="profile-views"] {
+  .profile-readme-prose div[data-importer="profile-views"] {
     margin-top: 0.85rem;
   }
 
-  .profile-readme-prose [data-importer="socials"] {
+  .profile-readme-prose div[data-importer="socials"] {
     margin-top: 0.65rem;
+  }
+
+  .profile-readme-prose div[data-importer="profile-views"] a,
+  .profile-readme-prose div[data-importer="socials"] a {
+    display: inline-flex;
+    align-items: center;
+    line-height: 0;
+  }
+
+  .profile-readme-prose div[data-importer="profile-views"] img {
+    display: block;
+    height: 22px;
+    width: auto;
+    margin: 0;
+    border-radius: 0.25rem;
+  }
+
+  .profile-readme-prose div[data-importer="socials"] img {
+    display: block;
+    height: 26px;
+    width: auto;
+    margin: 0;
+    border-radius: 0.25rem;
   }
 
   /* Layout-only tables (no thead, e.g. hero intro + Spotify widget) */
