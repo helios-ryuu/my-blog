@@ -9,12 +9,14 @@ Helios Space là blog cá nhân kết hợp hệ quản trị nội dung (CMS) g
 ### Trải nghiệm người dùng & Giao diện (UI/UX)
 - **Giao diện đồng bộ & Tương tác WebGL**: Nền và điểm nhấn tương tác với **Three.js / Postprocessing** (`PixelBlast`), **OGL** (`WebThreads`, `SpecularButton`) và **Motion**, tự động tạm dừng khi ẩn khỏi viewport hoặc khi bật `prefers-reduced-motion`.
 - **Chuyển đổi Dark/Light đồng bộ**: Cấu trúc CSS `@layer base` thống nhất thời gian chuyển màu và viền trên toàn hệ thống, tự động tính sắc độ tương phản `oklab` cho mọi màu accent tùy chỉnh.
-- **Điều hướng nhanh & Bento Grid**: Thanh điều hướng nổi mở theo con trỏ gần Header trên `md+`, tìm kiếm tức thì theo tiêu đề hoặc `#tag`, trang chủ Bento Grid (`5` bài mới nhất) và lưới bài viết `12` bài/trang trên desktop (`xl:grid-cols-4`).
+- **Điều hướng nhanh & Bento Grid**: Thanh điều hướng nổi mở theo con trỏ gần Header trên `md+` (tab `Docs` chỉ hiện khi đăng nhập Admin), tìm kiếm tức thì theo tiêu đề hoặc `#tag`, trang chủ Bento Grid (`5` bài mới nhất) và lưới bài viết `12` bài/trang trên desktop (`xl:grid-cols-4`).
+- **Knowledge Graph (`/post?view=graph`)**: Bên cạnh chế độ `Card` và `List` (với nhãn `Display as`), trang `/post` bổ sung chế độ **Knowledge Graph** dựng bằng Canvas 2D liên kết bài viết theo **Chủ đề**, **Series** và **Thẻ** — hỗ trợ kéo thả node, zoom/pan, bật tắt từng tầng và nhấp mở bài trực tiếp.
+- **Zen Reading Mode (Desktop)**: Nút bật đặt cạnh nút `Overlay Effects` trên Header tại trang bài viết chi tiết (`/post/[slug]`), lược giản khung trang để tập trung đọc với thanh tiến độ trên đỉnh và mục lục nhanh dưới góc phải (`Esc` để thoát).
 - **Hồ sơ cá nhân (`/profile`)**: Kết hợp thẻ tương tác 3D, nền sóng `GradientWaves` thích ứng cả Dark/Light mode và GitHub README được làm sạch HTML ở phía server.
 
 ### Đọc & Tài liệu hệ thống (MDX & Docs)
-- **Biên dịch MDX an toàn**: Mở rộng Markdown với `remark-gfm`, tô màu mã nguồn **Shiki** (`rehype-pretty-code`), hỗ trợ GitHub Alerts, bảng cuộn ngang và khối gập mở `<details>/<summary>`.
-- **Documentation Hub (`/docs`)**: Trung tâm tài liệu chuẩn Markdown & MDX kèm mục lục tự động, nút tải tệp mẫu `post-template.mdx` và nút chỉnh sửa nhanh cho quản trị viên.
+- **Biên dịch MDX an toàn & Code Diff**: Mở rộng Markdown với `remark-gfm`, tô màu mã nguồn **Shiki** (`rehype-pretty-code`), mặc định hiển thị **số dòng** (opt-out bằng `noLineNumbers`), **Code Diff** hỗ trợ marker nội tuyến (`// [!code ++]`, `# [!code --]`,…) và block `diff` kèm nút sao chép thông minh bỏ qua dòng đã xóa, cùng GitHub Alerts, bảng cuộn ngang và khối gập mở `<details>/<summary>`.
+- **Documentation Hub (`/docs`)**: Trung tâm tài liệu chuẩn Markdown & MDX kèm mục lục tự động, hướng dẫn Overlay Effects & Configuration Presets, nút tải tệp mẫu `post-template.mdx` và nút chỉnh sửa nhanh cho quản trị viên.
 - **Mục lục & Chia sẻ**: Mục lục theo dõi vị trí cuộn thời gian thực, điều hướng chuỗi bài (Series), sao chép liên kết, tải bản Markdown và tạo ảnh thẻ QR trực tiếp.
 
 ### Hệ thống Quản trị (CMS Workspace)
@@ -22,7 +24,7 @@ Helios Space là blog cá nhân kết hợp hệ quản trị nội dung (CMS) g
 - **Upload bài viết (`.mdx`)**: Tự động tách YAML Frontmatter (hoặc tiêu đề `# H1` đầu tiên) để lưu thành **Bản nháp (Draft)** kèm nút tải tệp mẫu.
 - **Docs Editor (`/admin` & `/docs`)**: Chỉnh sửa trực tiếp nội dung `/docs` theo từng mục với Live Preview và chèn ảnh R2, lưu qua `site_settings`.
 - **Cơ sở dữ liệu & Media R2**: Xem bảng dữ liệu có sắp xếp theo cột, sơ đồ quan hệ ER tương tác bằng `@xyflow/react` v13, cùng trình quản lý **Cloudflare R2** giữ nguyên tên tệp khi upload (kèm hộp thoại xử lý trùng tên), kéo thả tải lên, menu chuột phải (đổi tên, di chuyển thư mục, sao chép URL, xóa) và kiểm tra magic bytes.
-- **Cài đặt hệ thống**: Đổi màu Accent toàn trang (bảng màu gợi ý, đặt lại mặc định), cấu hình Banner song ngữ Việt/Anh (hỗ trợ HTML cơ bản đã làm sạch, xem trước toàn màn hình) cùng hệ thống **Overlay Effects** khai báo bằng YAML (`Particle`, `Crewmate`, `Sticky`) có syntax highlight, xem trước trực tiếp, chỉnh `Z-index` và menu bật/tắt cho người đọc.
+- **Cài đặt hệ thống & Configuration Presets**: Đổi màu Accent toàn trang, cấu hình Banner song ngữ có xem trước toàn màn hình, hỗ trợ **Sửa/Upload YAML** (`settings/v1`), quản lý **Overlay Effects** YAML (`v1`) bố cục 2 cột rộng rãi và bảng **Configuration Presets** (`presets/v1`) cho phép lưu nhanh trạng thái hiện tại, gắn badge `Current`, áp dụng tức thì hoặc chọn *Chỉ lưu / Lưu & Áp dụng* khi sửa preset.
 
 ### Bảo mật & Vận hành
 - **Xác thực Admin & Chống Brute-force**: Cookie phiên HMAC-SHA256 HTTP-only so sánh thời gian cố định (`timingSafeEqual`), kết hợp giới hạn tần suất đăng nhập sai theo IP (`429` + `Retry-After`).
@@ -52,21 +54,21 @@ src/
 ├── app/                   # App Router pages & API routes (/admin, /api, /docs, /post, /profile, /faq)
 ├── components/
 │   ├── features/
-│   │   ├── admin/         # CMS Workspace, PostEditorModal, UploadPostModal, DocsEditorModal, BucketManager, ER Diagram
+│   │   ├── admin/         # CMS Workspace, modals, bucket, overlay-effects, site-settings & ER Diagram
 │   │   ├── docs/          # Documentation Hub (/docs)
 │   │   ├── faq/           # Trang Hỏi & Đáp (/faq, /faq/admin)
 │   │   ├── home/          # HomeHero & RecentPostsBento
-│   │   ├── post/          # PostCard, PostListClient, TOC, RelatedPosts, ShareQRPopup
+│   │   ├── post/          # PostCard, PostListClient, PostKnowledgeGraph, ZenPostShell, TOC & ShareQR
 │   │   └── profile/       # ProfileView & ProfileReadme
-│   ├── layout/            # AppShell, Banner, Header, NavigationPanel, OverlayEffectsLayer, Footer, PageHeader
+│   ├── layout/            # AppShell, Banner, Header (+ ZenReadingButton), NavigationPanel, OverlayEffectsLayer, Footer
 │   ├── overlay-effects/   # Bộ dựng hiệu ứng Particle, Crewmate & Sticky
-│   └── ui/                # Button, Select, MultiSelect, Toast, CodeBlock, WebGL & hiệu ứng UI
-├── config/                # Cấu hình điều hướng, hằng số trang & đặc tả Overlay Effects
-├── contexts/              # UserContext, SiteSettingsContext, PostFilterContext, AdminCacheContext, OverlayEffectsContext
+│   └── ui/                # Button, Select, MultiSelect, ToggleSwitch, CodeBlock (+ diff), WebGL & hiệu ứng UI
+├── config/                # Cấu hình điều hướng, site settings, presets/v1 & đặc tả Overlay Effects
+├── contexts/              # UserContext, SiteSettingsContext, PostFilterContext, AdminCacheContext, OverlayEffectsContext, ZenReadingContext
 ├── data/                  # Tài liệu mặc định hệ thống (docs-content.ts) & fallback profile
 ├── hooks/                 # Custom hooks (usePostForm, useEscapeKey, useResizablePanel,…)
 ├── i18n/                  # Cấu hình đa ngôn ngữ (vi / en)
-├── lib/                   # Auth/rate-limit/session, HTML sanitizer, DB helpers, R2 storage, MDX & YAML parser, Supabase retry
+├── lib/                   # Auth/rate-limit, HTML sanitizer, DB helpers, R2 storage, MDX/diff & YAML validators
 └── types/                 # Định nghĩa kiểu TypeScript dùng chung
 
 messages/                  # Từ điển song ngữ vi.json & en.json

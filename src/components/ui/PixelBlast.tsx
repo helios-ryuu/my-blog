@@ -516,9 +516,11 @@ const PixelBlast: React.FC<PixelBlastProps> = ({
       if (disposed) return;
       const w = container.clientWidth || 1;
       const h = container.clientHeight || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 2);
+      renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
+      if (composer) composer.setSize(w, h, false);
       uniforms.uResolution.value.set(renderer.domElement.width, renderer.domElement.height);
-      if (composer) composer.setSize(renderer.domElement.width, renderer.domElement.height);
       uniforms.uPixelSize.value = pixelSize * renderer.getPixelRatio();
     };
     setSize();

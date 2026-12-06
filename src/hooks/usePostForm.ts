@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { serialize } from "next-mdx-remote/serialize";
 import type { MDXRemoteSerializeResult } from "next-mdx-remote";
 import remarkGfm from "remark-gfm";
+import { rehypeClientCodeDiff } from "@/lib/mdx-options";
 import {
     INITIAL_POST_FORM_DATA,
     usePostFormValidation,
@@ -119,7 +120,10 @@ export function usePostForm(opts: UsePostFormOptions) {
             setIsRendering(true);
             try {
                 const src = await serialize(formData.content, {
-                    mdxOptions: { remarkPlugins: [remarkGfm] },
+                    mdxOptions: {
+                        remarkPlugins: [remarkGfm],
+                        rehypePlugins: [rehypeClientCodeDiff],
+                    },
                 });
                 if (!cancelled) setMdxSource(src);
             } catch {

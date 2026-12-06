@@ -16,6 +16,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { AdminCacheProvider } from "@/contexts/AdminCacheContext";
 import { OverlayEffectsProvider } from "@/contexts/OverlayEffectsContext";
 import { SiteSettingsProvider, useSiteSettings } from "@/contexts/SiteSettingsContext";
+import { ZenReadingProvider, useZenReading } from "@/contexts/ZenReadingContext";
 import { isSafeUrl, sanitizeBannerHtml } from "@/lib/sanitize-html";
 
 const HomeBackground = dynamic(() => import("@/components/ui/HomeBackground"), { ssr: false });
@@ -31,6 +32,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const locale = useLocale();
     const { bannerConfig } = useSiteSettings();
+    const { isZenMode } = useZenReading();
     const cfg = bannerConfig || DEFAULT_BANNER_CONFIG;
     const isHomePage = pathname === "/";
     const isPostPage = pathname === "/post";
@@ -143,7 +145,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 <PostBackground />
             )}
 
-            {!isPostEditorPage && (
+            {!isPostEditorPage && !isZenMode && (
                 <div className={`relative z-20 transition-opacity duration-150 ${hasActiveModal ? "invisible pointer-events-none opacity-0" : ""}`}>
                     {cfg.enabled && (
                         <Banner
@@ -178,7 +180,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
             )}
 
             <div className="relative z-30 flex flex-1 flex-col md:min-h-0">
-                {!isPostEditorPage && (
+                {!isPostEditorPage && !isZenMode && (
                     <div
                         id="app-site-header"
                         className={`relative z-[100] transition-opacity duration-150 ${hasActiveModal ? "invisible pointer-events-none opacity-0" : ""}`}
@@ -188,14 +190,14 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                     </div>
                 )}
                 <PostFilterProvider>
-                    {!isPostEditorPage && !hasActiveModal && <MobileSearchBar />}
+                    {!isPostEditorPage && !hasActiveModal && !isZenMode && <MobileSearchBar />}
                     <div className="relative flex-1 md:min-h-0">
                         <main className={`md:h-full md:overflow-auto ${isHomePage || isPostPage || isProfilePage ? "bg-transparent" : "bg-background"}`}>
                             <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)]">
                                 <div className={`min-h-0 flex-1 ${!isHomePage && !isPostRoute && !isDocsRoute && !isPostEditorPage ? "pt-3 sm:pt-4 md:pt-8 lg:pt-10" : ""}`}>
                                     {navigationTarget ? <PageLoadingShell /> : children}
                                 </div>
-                                {!isPostEditorPage && <Footer />}
+                                {!isPostEditorPage && !isZenMode && <Footer />}
                             </div>
                         </main>
                     </div>
@@ -224,10 +226,12 @@ export default function AppShell({
                 <OverlayEffectsProvider initialConfig={initialOverlayEffectsConfig}>
                     <UserProvider initialUser={initialUser}>
                         <AdminCacheProvider>
-                            <ToastProvider>
-                                <AppShellContent>{children}</AppShellContent>
-                                <OverlayEffectsLayer />
-                            </ToastProvider>
+                            <ZenReadingProvider>
+                                <ToastProvider>
+                                    <AppShellContent>{children}</AppShellContent>
+                                    <OverlayEffectsLayer />
+                                </ToastProvider>
+                            </ZenReadingProvider>
                         </AdminCacheProvider>
                     </UserProvider>
                 </OverlayEffectsProvider>

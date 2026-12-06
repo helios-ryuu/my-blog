@@ -139,9 +139,9 @@ Kết quả hiển thị của 5 loại hộp thông báo:
 > [!CAUTION]
 > Hành động có nguy cơ gây mất dữ liệu hoặc khó khôi phục.
 
-## Khối mã nguồn (Code Blocks)
+## Khối mã nguồn & Code Diff
 
-Dùng cặp ba dấu backtick (\`\`\`) kèm định danh ngôn ngữ của Shiki (\`ts\`, \`tsx\`, \`js\`, \`bash\`, \`sql\`, \`yaml\`, \`json\`, \`dockerfile\`, \`python\`, \`go\`…) để tô màu cú pháp và bật nút sao chép nhanh:
+Dùng cặp ba dấu backtick (\`\`\`) kèm định danh ngôn ngữ của Shiki (\`ts\`, \`tsx\`, \`js\`, \`bash\`, \`sql\`, \`yaml\`, \`json\`, \`dockerfile\`, \`python\`, \`go\`…) để tô màu cú pháp, tự động **đánh số dòng** và bật nút sao chép nhanh:
 
 \`\`\`\`md
 \`\`\`ts
@@ -149,6 +149,42 @@ export function calculateReadingTime(content: string): number {
     const words = content.trim().split(/\\s+/).length;
     return Math.max(1, Math.ceil(words / 200));
 }
+\`\`\`
+\`\`\`\`
+
+### Tùy chọn ẩn số dòng (\`noLineNumbers\`)
+
+Mặc định mọi khối code đều hiển thị số dòng ở lề trái. Thêm flag \`noLineNumbers\` sau tên ngôn ngữ khi cần ẩn số dòng (ví dụ với lệnh terminal ngắn):
+
+\`\`\`\`md
+\`\`\`bash noLineNumbers
+pnpm check
+\`\`\`
+\`\`\`\`
+
+### Code Diff (Đánh dấu dòng thêm / xóa)
+
+Hỗ trợ 2 cách viết, tự động hiện badge \`+N\` / \`-M\` trên thanh tiêu đề và **sao chép thông minh** (bỏ qua các dòng bị xóa khi nhấn nút Copy):
+
+1. **Marker nội tuyến trong mọi ngôn ngữ** (\`// [!code ++]\`, \`// [!code --]\`, \`# [!code ++]\`, \`-- [!code ++]\`, \`/* [!code ++] */\`, \`<!-- [!code ++] -->\`):
+
+\`\`\`\`md
+\`\`\`ts
+export async function saveConfig(accent: string) {
+    const legacyMode = true; // [!code --]
+    const strictValidation = true; // [!code ++]
+    return { accent, strictValidation }; // [!code ++]
+}
+\`\`\`
+\`\`\`\`
+
+2. **Khối \`diff\` chuẩn thống nhất** (bắt đầu dòng bằng \`+\` hoặc \`-\`, bỏ qua header \`+++\` / \`---\`):
+
+\`\`\`\`md
+\`\`\`diff
+- const oldLimit = 64;
++ const newLimit = 1024;
+  return newLimit;
 \`\`\`
 \`\`\`\`
 
@@ -488,12 +524,100 @@ spec:
    - Nhấn **Add YAML** để viết trực tiếp hoặc **Upload YAML** để nạp tệp \`.yaml\`.
    - Trình soạn thảo hỗ trợ **tô màu cú pháp YAML**, kiểm tra schema thời gian thực kèm cảnh báo ngưỡng thấp / URL lỗi.
    - Bất kỳ URL nào trùng với tệp đang có trong R2 Bucket sẽ hiện thành **nút inline ngay phía trên editor** — nhấn vào sẽ mở thẳng thư mục chứa tệp đó trong hộp thoại Bucket để chọn thay thế nhanh.
-3. **Sắp xếp lớp, Preview 16:9 & Điều khiển:**
-   - Điều chỉnh thứ tự chồng lớp **\`Z\` (\`0..100\`)** trực tiếp ngay trên từng item effect.
+3. **Bố cục 2 cột, Sắp xếp lớp & Preview 16:9:**
+   - Trong trang \`/admin\`, khu vực **Overlay Effects** được bố trí 2 cột dưới **Content Management** với phân trang **\`4\` thẻ/trang** (chế độ thẻ) hoặc **\`8\` dòng/trang** (chế độ gọn).
+   - Điều chỉnh thứ tự chồng lớp **\`Z\` (\`0..100\`)** trực tiếp trên từng item effect.
    - Nhấn **Preview Effect** để mô phỏng hiệu ứng trong khung nền **16:9** dùng đúng màu nền web (các hiệu ứng nền hiện tại của trang sẽ tạm ẩn trong lúc xem thử).
 
-### Trải nghiệm cho người đọc (Header Menu)
+### Trải nghiệm cho người đọc (Header Menu & Zen Mode)
 - Khi Admin đang bật hệ thống và cho phép điều khiển phía người đọc (\`visitorControls\`), nút biểu tượng lấp lánh trên **Header** cho phép người đọc bật/tắt chung hoặc từng hiệu ứng độc lập (lưu trong \`localStorage\`).
+- Khi mở bài viết ở **Zen Reading Mode** trên desktop, toàn bộ hiệu ứng phủ tạm ẩn tự động để ưu tiên trải nghiệm đọc tập trung.
+`;
+
+const DEFAULT_CONFIGURATION_PRESETS_MDX = `## Tổng quan
+
+Từ phiên bản **v4.1**, Admin Workspace bổ sung cấu hình YAML khai báo cho **Cài đặt trang (\`settings/v1\`)** và thư viện **Configuration Presets (\`presets/v1\`)** nhằm chuyển đổi nhanh trọn bộ giao diện (màu chủ đề, banner thông báo và tổ hợp hiệu ứng phủ) theo từng mùa hoặc sự kiện.
+
+## Đặc tả Site Settings YAML (\`settings/v1\`)
+
+Nhấn **Sửa YAML** (hoặc tải tệp \`.yaml\`) tại panel **Site Settings** ở cột phải \`/admin\`:
+
+\`\`\`yaml
+apiVersion: settings/v1
+kind: SiteSettings
+spec:
+  accentColor: "#10b981"
+  banner:
+    enabled: true
+    content:
+      vi: "Mùa đông đã đến <b>Helios Space</b>!"
+      en: "Winter has arrived at <b>Helios Space</b>!"
+    color1: "#0f766e"
+    color2: "#10b981"
+    color3: "#065f46"
+    height: 44
+    cooldownMinutes: 60
+    hasButton: true
+    buttonText:
+      vi: "Xem ngay"
+      en: "Explore"
+    buttonLink: "/post"
+    buttonBgColor: "#10b981"
+    buttonTextColor: "#ffffff"
+    buttonBorderColor: "#34d399"
+    buttonOpacity: 100
+\`\`\`
+
+- \`spec.banner.content\` hỗ trợ HTML cơ bản được làm sạch qua \`sanitizeBannerHtml\`.
+- \`spec.banner.buttonLink\` phải là liên kết \`http://\`, \`https://\` hoặc đường dẫn nội bộ bắt đầu bằng \`/\`.
+
+## Đặc tả Configuration Preset (\`presets/v1\`)
+
+Mỗi preset lưu một cấu hình \`SiteSettings\` hoàn chỉnh kèm danh sách **tham chiếu nhẹ** tới các Overlay Effect theo \`metadata.name\` (không nhân bản toàn bộ cấu hình hạt/sprite của từng hiệu ứng):
+
+\`\`\`yaml
+apiVersion: presets/v1
+kind: ConfigurationPreset
+metadata:
+  name: winter-emerald-2026
+  description: "Chủ đề mùa đông với tuyết rơi nhẹ và cây thông góc phải"
+  labels:
+    season: winter
+    mood: calm
+spec:
+  siteSettings:
+    accentColor: "#10b981"
+    banner:
+      enabled: true
+      content:
+        vi: "Chào mừng mùa đông cùng Helios Space!"
+        en: "Welcome winter with Helios Space!"
+      color1: "#0f172a"
+      color2: "#065f46"
+      color3: "#0f172a"
+      height: 42
+      cooldownMinutes: 120
+      hasButton: false
+  overlayEffects:
+    enabled: true
+    effects:
+      - name: winter-snow
+        enabled: true
+        zIndex: 11
+      - name: winter-snowman
+        enabled: true
+        zIndex: 9
+      - name: christmas-tree
+        enabled: true
+        zIndex: 8
+\`\`\`
+
+## Cơ chế hoạt động tại Admin
+
+- **Save Current**: Chụp nguyên trạng **Accent Color**, **Banner** và các **Overlay Effects** đang bật/tắt thành preset mới.
+- **Trạng thái \`Current\`**: Preset khớp hoàn toàn với cấu hình đang chạy sẽ tự động gắn badge **\`Current\`**. Nếu bạn tự chỉnh lại màu sắc, banner hay bật/tắt một hiệu ứng sau khi áp dụng, badge **\`Current\`** tự động tắt ngay.
+- **Chỉnh sửa Preset**: Khi lưu thay đổi một preset đang có trong thư viện, hộp thoại sẽ hỏi **Chỉ lưu lại** (không đổi giao diện đang chạy) hoặc **Lưu & Áp dụng** (đồng bộ tức thì lên trang).
+- **Xử lý hiệu ứng không tồn tại**: Nếu preset tham chiếu tới một hiệu ứng không có trong kho local, thao tác áp dụng vẫn thành công và cảnh báo tên hiệu ứng đã được bỏ qua.
 `;
 
 export const DEFAULT_DOCS_CONFIG: DocsConfig = {
@@ -502,9 +626,9 @@ export const DEFAULT_DOCS_CONFIG: DocsConfig = {
             id: "markdown-syntax",
             slug: "markdown-syntax",
             title: "Cú pháp Markdown & MDX",
-            description: "Quy chuẩn soạn thảo bài viết, hộp thông báo, khối code Shiki, thành phần MDX và cấu trúc YAML Frontmatter trên Helios Space.",
+            description: "Quy chuẩn soạn thảo bài viết, hộp thông báo, Code Diff & số dòng Shiki, thành phần MDX và YAML Frontmatter trên Helios Space.",
             content: DEFAULT_MARKDOWN_SYNTAX_MDX,
-            updatedAt: "2026-12-04T00:00:00.000Z",
+            updatedAt: "2026-12-06T00:00:00.000Z",
         },
         {
             id: "overlay-effects",
@@ -512,7 +636,15 @@ export const DEFAULT_DOCS_CONFIG: DocsConfig = {
             title: "Quy chuẩn Overlay Effects",
             description: "Đặc tả cấu hình YAML khai báo cho hiệu ứng phủ (Particle, Crewmate & Sticky), quy chuẩn thiết kế sprite sheet và hướng dẫn quản trị Media Bucket.",
             content: DEFAULT_OVERLAY_EFFECTS_MDX,
-            updatedAt: "2026-12-05T11:30:00.000Z",
+            updatedAt: "2026-12-06T00:00:00.000Z",
+        },
+        {
+            id: "configuration-presets",
+            slug: "configuration-presets",
+            title: "Cài đặt YAML & Configuration Presets",
+            description: "Đặc tả manifest settings/v1 cho Site Settings và presets/v1 cho Configuration Presets giúp lưu và chuyển đổi nhanh giao diện toàn trang.",
+            content: DEFAULT_CONFIGURATION_PRESETS_MDX,
+            updatedAt: "2026-12-06T00:00:00.000Z",
         },
     ],
 };

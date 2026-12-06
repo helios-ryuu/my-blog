@@ -9,6 +9,7 @@ import { useAdminCache, formatLoadedTime } from "@/contexts/AdminCacheContext";
 import ManagementTab from "@/components/features/admin/tabs/ManagementTab";
 import DeletePreviewPopup from "@/components/features/admin/common/DeletePreviewPopup";
 import OverlayEffectsSection from "@/components/features/admin/sections/OverlayEffectsSection";
+import ConfigurationPresetsSection from "@/components/features/admin/sections/ConfigurationPresetsSection";
 import SiteSettingsSection from "@/components/features/admin/sections/SiteSettingsSection";
 import SeriesForm from "@/components/features/admin/forms/SeriesForm";
 import TagForm from "@/components/features/admin/forms/TagForm";
@@ -107,7 +108,7 @@ export default function AdminPage() {
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 xl:gap-6 items-stretch">
-                <div className="xl:col-span-8 min-w-0">
+                <div className="xl:col-span-8 flex flex-col gap-6 min-w-0">
                     <ManagementTab
                         posts={posts}
                         tags={tags}
@@ -127,11 +128,12 @@ export default function AdminPage() {
                         onDeleteConfirm={(data) => setDeleteTarget(data)}
                         onShowToast={showToast}
                     />
+                    <OverlayEffectsSection />
                 </div>
 
                 <div className="xl:col-span-4 flex flex-col gap-6 min-w-0">
                     <SiteSettingsSection />
-                    <OverlayEffectsSection />
+                    <ConfigurationPresetsSection />
                 </div>
             </div>
 

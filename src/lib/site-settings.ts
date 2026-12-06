@@ -13,6 +13,12 @@ import {
     type StoredOverlayEffectItem,
 } from "@/config/overlay-effects";
 import { patchManifestZIndex, validateOverlayEffectManifestYaml } from "@/lib/overlay-effects-yaml";
+import {
+    DEFAULT_CONFIGURATION_PRESETS_STORE,
+    type ConfigurationPresetsStore,
+    type StoredConfigurationPreset,
+} from "@/config/presets";
+import { validateConfigurationPresetYaml } from "@/lib/presets-yaml";
 import { HttpError } from "@/lib/api-helpers";
 import { isSafeUrl, sanitizeBannerHtml } from "@/lib/sanitize-html";
 
@@ -573,5 +579,248 @@ export async function bumpOverlayEffectsMediaRevision(): Promise<void> {
         ...current,
         mediaRevision: Date.now(),
     });
+}
+
+function normalizePresetsStore(raw: unknown): ConfigurationPresetsStore {
+    if (!raw || typeof raw !== "object") return DEFAULT_CONFIGURATION_PRESETS_STORE;
+    try {
+        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (!parsed || typeof parsed !== "object") return DEFAULT_CONFIGURATION_PRESETS_STORE;
+        const record = parsed as { items?: unknown };
+        const items: StoredConfigurationPreset[] = [];
+        const seenNames = new Set<string>();
+
+        if (Array.isArray(record.items)) {
+            for (const entry of record.items) {
+                if (!entry || typeof entry !== "object") continue;
+                const rec = entry as { id?: unknown; yaml?: unknown; createdAt?: unknown; updatedAt?: unknown };
+                if (typeof rec.yaml !== "string") continue;
+                const validated = validateConfigurationPresetYaml(rec.yaml, {
+                    existingPresetNames: Array.from(seenNames),
+                });
+                if (!validated.ok) continue;
+                seenNames.add(validated.manifest.metadata.name);
+                const nowIso = new Date().toISOString();
+                items.push({
+                    id: typeof rec.id === "string" && rec.id.trim() ? rec.id : randomUUID(),
+                    yaml: validated.yaml,
+                    manifest: validated.manifest,
+                    createdAt: typeof rec.createdAt === "string" && rec.createdAt.trim() ? rec.createdAt : nowIso,
+                    updatedAt: typeof rec.updatedAt === "string" && rec.updatedAt.trim() ? rec.updatedAt : nowIso,
+                });
+            }
+        }
+        return { version: 1, items };
+    } catch {
+        return DEFAULT_CONFIGURATION_PRESETS_STORE;
+    }
+}
+
+export async function getConfigurationPresetsStore(): Promise<ConfigurationPresetsStore> {
+    const supabase = createSupabaseAdminClient();
+    const { data, error } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", "configuration_presets")
+        .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data?.value ? normalizePresetsStore(data.value) : DEFAULT_CONFIGURATION_PRESETS_STORE;
+}
+
+async function persistConfigurationPresetsStore(store: ConfigurationPresetsStore): Promise<ConfigurationPresetsStore> {
+    const supabase = createSupabaseAdminClient();
+    const { error } = await supabase.from("site_settings").upsert({
+        key: "configuration_presets",
+        value: store,
+        is_public: false,
+        updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error(error.message);
+    return store;
+}
+
+export async function addConfigurationPreset(
+    rawYaml: unknown,
+): Promise<{ store: ConfigurationPresetsStore; item: StoredConfigurationPreset }> {
+    if (typeof rawYaml !== "string") {
+        throw new HttpError(400, "Preset YAML must be a string");
+    }
+
+    const [current, overlayStore] = await Promise.all([
+        getConfigurationPresetsStore(),
+        getOverlayEffectsStore(),
+    ]);
+    const existingPresetNames = current.items.map((item) => item.manifest.metadata.name);
+    const existingOverlayNames = overlayStore.items.map((item) => item.manifest.metadata.name);
+
+    const validated = validateConfigurationPresetYaml(rawYaml, {
+        existingPresetNames,
+        existingOverlayNames,
+    });
+    if (!validated.ok) {
+        const first = validated.errors[0];
+        const loc = first?.line ? ` (line ${first.line}${first.col ? `, col ${first.col}` : ""})` : "";
+        throw new HttpError(400, `${first?.path || "yaml"}: ${first?.message || "Invalid YAML"}${loc}`);
+    }
+
+    const now = new Date().toISOString();
+    const item: StoredConfigurationPreset = {
+        id: randomUUID(),
+        yaml: validated.yaml,
+        manifest: validated.manifest,
+        createdAt: now,
+        updatedAt: now,
+    };
+
+    const nextStore: ConfigurationPresetsStore = {
+        version: 1,
+        items: [...current.items, item],
+    };
+    await persistConfigurationPresetsStore(nextStore);
+    return { store: nextStore, item };
+}
+
+export async function updateConfigurationPreset(
+    id: string,
+    rawYaml: unknown,
+): Promise<{ store: ConfigurationPresetsStore; item: StoredConfigurationPreset }> {
+    if (typeof rawYaml !== "string") {
+        throw new HttpError(400, "Preset YAML must be a string");
+    }
+
+    const [current, overlayStore] = await Promise.all([
+        getConfigurationPresetsStore(),
+        getOverlayEffectsStore(),
+    ]);
+    const idx = current.items.findIndex((item) => item.id === id);
+    if (idx === -1) {
+        throw new HttpError(404, "Configuration preset not found");
+    }
+
+    const otherPresetNames = current.items
+        .filter((item) => item.id !== id)
+        .map((item) => item.manifest.metadata.name);
+    const existingOverlayNames = overlayStore.items.map((item) => item.manifest.metadata.name);
+
+    const validated = validateConfigurationPresetYaml(rawYaml, {
+        existingPresetNames: otherPresetNames,
+        existingOverlayNames,
+    });
+    if (!validated.ok) {
+        const first = validated.errors[0];
+        const loc = first?.line ? ` (line ${first.line}${first.col ? `, col ${first.col}` : ""})` : "";
+        throw new HttpError(400, `${first?.path || "yaml"}: ${first?.message || "Invalid YAML"}${loc}`);
+    }
+
+    const existing = current.items[idx];
+    const updatedItem: StoredConfigurationPreset = {
+        ...existing,
+        yaml: validated.yaml,
+        manifest: validated.manifest,
+        updatedAt: new Date().toISOString(),
+    };
+    const nextItems = [...current.items];
+    nextItems[idx] = updatedItem;
+
+    const nextStore: ConfigurationPresetsStore = {
+        version: 1,
+        items: nextItems,
+    };
+    await persistConfigurationPresetsStore(nextStore);
+    return { store: nextStore, item: updatedItem };
+}
+
+export async function deleteConfigurationPreset(id: string): Promise<ConfigurationPresetsStore> {
+    const current = await getConfigurationPresetsStore();
+    const nextItems = current.items.filter((item) => item.id !== id);
+    if (nextItems.length === current.items.length) {
+        throw new HttpError(404, "Configuration preset not found");
+    }
+    return persistConfigurationPresetsStore({ version: 1, items: nextItems });
+}
+
+export interface AppliedPresetResult {
+    accentColor: string;
+    bannerConfig: BannerConfig;
+    overlayStore: OverlayEffectsStore;
+    skippedEffects: string[];
+}
+
+export async function applyConfigurationPreset(id: string): Promise<AppliedPresetResult> {
+    const [presetsStore, currentBanner, currentOverlayStore] = await Promise.all([
+        getConfigurationPresetsStore(),
+        getBannerConfig(),
+        getOverlayEffectsStore(),
+    ]);
+    const targetPreset = presetsStore.items.find((item) => item.id === id);
+    if (!targetPreset) {
+        throw new HttpError(404, "Configuration preset not found");
+    }
+
+    const { siteSettings, overlayEffects } = targetPreset.manifest.spec;
+    const accentColor = siteSettings.accentColor.toLowerCase();
+    const bannerConfig = buildSanitizedBannerConfig(siteSettings.banner, currentBanner);
+
+    const refByName = new Map(
+        overlayEffects.effects.map((ref) => [ref.name.trim().toLowerCase(), ref]),
+    );
+    const seenMatchedNames = new Set<string>();
+    const nowIso = new Date().toISOString();
+
+    const nextOverlayItems: StoredOverlayEffectItem[] = currentOverlayStore.items.map((item) => {
+        const lowerName = item.manifest.metadata.name.trim().toLowerCase();
+        const matchedRef = refByName.get(lowerName);
+        if (!matchedRef) {
+            return item.enabled ? { ...item, enabled: false } : item;
+        }
+        seenMatchedNames.add(lowerName);
+
+        let nextItem: StoredOverlayEffectItem = { ...item, enabled: matchedRef.enabled };
+        if (matchedRef.zIndex !== undefined && matchedRef.zIndex !== item.manifest.spec.zIndex) {
+            const patchedYaml = patchManifestZIndex(item.yaml, matchedRef.zIndex);
+            const otherNames = currentOverlayStore.items
+                .filter((other) => other.id !== item.id)
+                .map((other) => other.manifest.metadata.name);
+            const revalidated = validateOverlayEffectManifestYaml(patchedYaml, { existingNames: otherNames });
+            if (revalidated.ok) {
+                nextItem = {
+                    ...nextItem,
+                    yaml: revalidated.yaml,
+                    manifest: revalidated.manifest,
+                    updatedAt: nowIso,
+                };
+            }
+        }
+        return nextItem;
+    });
+
+    const skippedEffects = overlayEffects.effects
+        .filter((ref) => !seenMatchedNames.has(ref.name.trim().toLowerCase()))
+        .map((ref) => ref.name);
+
+    const nextOverlayStore: OverlayEffectsStore = {
+        ...currentOverlayStore,
+        enabled: overlayEffects.enabled,
+        items: nextOverlayItems,
+    };
+
+    const updatedAt = nowIso;
+    const supabase = createSupabaseAdminClient();
+    const { error } = await supabase.from("site_settings").upsert([
+        { key: "accent_color", value: accentColor, is_public: true, updated_at: updatedAt },
+        { key: "banner_config", value: bannerConfig, is_public: true, updated_at: updatedAt },
+        { key: "overlay_effects_config", value: nextOverlayStore, is_public: true, updated_at: updatedAt },
+    ]);
+    if (error) throw new Error(error.message);
+
+    revalidateTag("site-settings", "max");
+    revalidatePath("/", "layout");
+
+    return {
+        accentColor,
+        bannerConfig,
+        overlayStore: nextOverlayStore,
+        skippedEffects,
+    };
 }
 

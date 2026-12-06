@@ -1,4 +1,4 @@
-# Quy trình Vận hành & Phát hành (v4.0)
+# Quy trình Vận hành & Phát hành (v4.1)
 
 Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và luồng phát hành mã nguồn của **Helios Space**.
 
@@ -36,9 +36,9 @@ Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và l
 
 ## 4. Quản lý Tài liệu Hệ thống (`/docs`)
 
-1. Trang `/docs` (Documentation Hub) hiển thị hướng dẫn cú pháp Markdown & MDX cùng danh sách chủ đề trong `site_settings` (`key = 'docs_config'`).
-2. Nhấn **Chỉnh sửa tài liệu Docs** tại `/admin` hoặc nút **Sửa** trực tiếp trên `/docs` để mở `DocsEditorModal`.
-3. Hỗ trợ thêm/xóa mục tài liệu (có hộp thoại xác nhận), đảm bảo `slug` không trùng lặp, xem trước MDX trực tiếp, chèn ảnh từ R2 và nút **Khôi phục mặc định** lấy từ `DEFAULT_DOCS_CONFIG`.
+1. Trang `/docs` (Documentation Hub) hiển thị hướng dẫn cú pháp Markdown/MDX cùng các chủ đề đặc tả lưu trong `site_settings` (`key = 'docs_config'`). Đường dẫn `/docs` vẫn truy cập trực tiếp bình thường, nhưng tab **Tài liệu (Docs)** trên thanh điều hướng chỉ hiển thị khi đã đăng nhập Admin.
+2. Nhấn **Edit Docs content** tại `/admin` hoặc nút **Sửa** trực tiếp trên `/docs` để mở `DocsEditorModal`.
+3. Hỗ trợ thêm/xóa mục tài liệu (có hộp thoại xác nhận), đảm bảo `slug` không trùng lặp, xem trước MDX trực tiếp (bao gồm Code Diff & số dòng), chèn ảnh từ R2 và nút **Khôi phục mặc định** lấy từ `DEFAULT_DOCS_CONFIG` (gồm `markdown-syntax`, `overlay-effects`, `configuration-presets`).
 4. Sau khi lưu qua `PUT /api/admin/docs`, nội dung `/docs` được revalidate tức thì.
 
 ---
@@ -60,12 +60,19 @@ Tài liệu mô tả quy trình khởi tạo, bảo mật, vận hành CMS và l
 
 ---
 
-## 7. Cài đặt Giao diện & Cơ sở dữ liệu
+## 7. Cài đặt Giao diện, Preset & Cơ sở dữ liệu
 
-### Cài đặt trang (`site_settings`)
+### Cài đặt trang (`site_settings`) & Configuration Presets (`presets/v1`)
 - **Màu chủ đề (Accent Color)**: Nhập mã `#RRGGBB`, chọn nhanh từ bảng màu gợi ý hoặc khôi phục màu mặc định; hỗ trợ **Hoàn tác** / **Lưu** và tự động tính sắc độ tương phản trong không gian `oklab` cho cả Dark và Light mode.
-- **Banner thông báo**: Cấu hình bật/tắt, chỉnh sửa tách gọn theo 3 tab (**Nội dung**, **Màu sắc**, **Hiển thị**), xem trước trực tiếp trên toàn màn hình qua nút **Nhấn để xem trước Banner**, hỗ trợ nội dung song ngữ Việt/Anh đã làm sạch bằng `sanitizeBannerHtml`, dải gradient 3 màu, chiều cao, cooldown và kiểm tra URL an toàn (`isSafeUrl`).
-- **Hiệu ứng phủ toàn trang (`Overlay Effects`)**: Quản lý tập trung bằng YAML khai báo (`apiVersion: v1`) cho 3 loại `Particle`, `Crewmate` và `Sticky` trên tầng `OverlayEffectsLayer` (`pointer-events-none`, tự sắp xếp theo `Z-index`); hỗ trợ sprite sheet tối đa `1024` frame / `60` fps, trình soạn thảo tô màu cú pháp YAML kèm cảnh báo ngưỡng khuyến nghị & nút chọn asset nội tuyến từ R2, xem trước khung 16:9 tạm dừng hiệu ứng nền, chế độ xem thẻ (`3`/trang) hoặc danh sách gọn (`8`/trang), cache phiên qua `AdminCacheContext`, và menu bật/tắt nhanh cho người đọc trên Header.
+- **Banner thông báo**: Cấu hình bật/tắt, chỉnh sửa tách gọn theo 3 tab (**Nội dung**, **Màu sắc**, **Hiển thị**), xem trước trực tiếp toàn màn hình, hỗ trợ nội dung song ngữ Việt/Anh đã làm sạch bằng `sanitizeBannerHtml`, gradient 3 màu, chiều cao, cooldown và kiểm tra URL an toàn (`isSafeUrl`).
+- **Chỉnh sửa YAML (`settings/v1`)**: Panel **Site Settings** có thêm nút **Sửa YAML** (và chọn/tải tệp `.yaml`) để chỉnh sửa toàn bộ `accentColor` + `banner` dưới dạng manifest `apiVersion: settings/v1`, `kind: SiteSettings`.
+- **Hiệu ứng phủ toàn trang (`Overlay Effects`)**: Đặt tại cột trái trong `/admin` (bên dưới **Content Management**) với bố cục 2 cột trên màn hình rộng (`4` thẻ/trang hoặc `8` dòng/trang ở chế độ gọn). Quản lý bằng YAML khai báo (`apiVersion: v1`) cho `Particle`, `Crewmate` và `Sticky` trên tầng `OverlayEffectsLayer`.
+- **Configuration Presets (`presets/v1`)**: Đặt tại cột phải trong `/admin` (bên dưới **Site Settings**), lưu trữ trong `site_settings` với `key = 'configuration_presets'` (`is_public = false`). Mỗi preset gói gọn `siteSettings` và danh sách tham chiếu nhẹ `overlayEffects` (`{ enabled, effects: [{ name, enabled, zIndex? }] }`). Khi chỉnh sửa preset bất kỳ, hộp thoại sẽ hỏi **Chỉ lưu lại** hay **Lưu & Áp dụng**; preset khớp hoàn toàn với cấu hình đang chạy sẽ gắn badge `Current` (tự động tắt ngay nếu người dùng thay đổi bất kỳ thông số nào sau đó).
+
+### Trải nghiệm Đọc & Khám phá
+- **Code Diff & Số dòng**: Mọi code block MDX tự động đánh số dòng (tắt từng block bằng flag `noLineNumbers`), hỗ trợ marker nội tuyến (`// [!code ++]`, `# [!code --]`, …) lẫn code block `diff`, kèm sao chép thông minh bỏ qua dòng đã xóa.
+- **Zen Reading Mode (Desktop)**: Nút bật đặt cạnh nút `Overlay Effects` trên Header khi ở trang `/post/[slug]` (`md+`), giúp ẩn Banner/Header/Footer/Sidebar để tập trung vào bài viết kèm thanh tiến độ đọc ở đỉnh và mục lục nhanh nổi dưới góc phải (nhấn `Esc` để thoát).
+- **Knowledge Graph (`/post?view=graph`)**: Bên cạnh chữ `Display as` trên `/post`, người đọc có thể chuyển giữa `Card`, `List` và `Knowledge Graph` tương tác bằng Canvas 2D (kéo thả node, bật tắt lớp Chủ đề/Series/Thẻ, zoom/pan và bấm vào node bài viết để mở bài).
 
 ### Cơ sở dữ liệu (`/admin/database`)
 - Chuyển đổi giữa **Bảng dữ liệu** (sắp xếp theo từng cột) và **Sơ đồ quan hệ ER** trực quan (`@xyflow/react` v13, tự động đồng bộ giao diện Dark/Light).

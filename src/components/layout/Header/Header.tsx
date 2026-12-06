@@ -10,6 +10,7 @@ import { useTheme } from "next-themes";
 import AuthSection from "@/components/layout/Header/AuthSection";
 import LanguageSwitcher from "@/components/layout/Header/LanguageSwitcher";
 import OverlayEffectsMenu from "@/components/layout/Header/OverlayEffectsMenu";
+import ZenReadingButton from "@/components/layout/Header/ZenReadingButton";
 import SearchBar from "@/components/layout/Header/SearchBar";
 import IconButton from "@/components/ui/IconButton";
 import { menuItems } from "@/config/navigation";
@@ -113,6 +114,7 @@ export default function Header() {
             {/* Right: Actions */}
             <div className="relative z-10 ml-auto flex h-full shrink-0 items-center justify-end gap-1 pr-2 md:min-w-52 md:gap-2 md:pr-5">
                 {SHOW_HEADER_EXTRA_ACTIONS && <HeaderExtraActions />}
+                {!isPostEditor && <ZenReadingButton />}
                 {!isPostEditor && <OverlayEffectsMenu />}
                 <AuthSection />
                 <LanguageSwitcher />

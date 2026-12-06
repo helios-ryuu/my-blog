@@ -418,10 +418,85 @@ body {
   }
 
   .mdx-code-pre code {
+    display: grid;
+    min-width: 100%;
     font-family: inherit !important;
     font-weight: inherit !important;
     background-color: transparent !important;
     padding: 0 !important;
+    counter-reset: mdx-line;
+  }
+
+  .mdx-code-pre [data-line] {
+    display: block;
+    position: relative;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    border-left: 2px solid transparent;
+  }
+
+  .mdx-code-pre:not([data-no-line-numbers="true"]) [data-line]::before {
+    display: inline-block;
+    width: 2rem;
+    margin-right: 1rem;
+    text-align: right;
+    color: rgba(161, 161, 170, 0.45);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .mdx-code-pre:not([data-no-line-numbers="true"]) [data-line]:not([data-diff="remove"])::before {
+    counter-increment: mdx-line;
+    content: counter(mdx-line);
+  }
+
+  .mdx-code-pre:not([data-no-line-numbers="true"]) [data-line][data-diff="remove"]::before {
+    content: "";
+  }
+
+  .mdx-code-pre [data-line][data-diff="add"] {
+    background-color: rgba(16, 185, 129, 0.14);
+    border-left-color: #10b981;
+  }
+
+  .mdx-code-pre [data-line][data-diff="remove"] {
+    background-color: rgba(244, 63, 94, 0.14);
+    border-left-color: #f43f5e;
+    opacity: 0.78;
+  }
+
+  .mdx-code-pre:not([data-no-line-numbers="true"]):not([data-language="diff"]) [data-line][data-diff="add"]::before {
+    color: #34d399;
+    content: counter(mdx-line) " +";
+    width: 2.75rem;
+    margin-right: 0.75rem;
+  }
+
+  .mdx-code-pre:not([data-no-line-numbers="true"]):not([data-language="diff"]) [data-line][data-diff="remove"]::before {
+    color: #fb7185;
+    content: "-";
+    width: 2.75rem;
+    margin-right: 0.75rem;
+  }
+
+  .mdx-code-pre:not([data-no-line-numbers="true"]):not([data-language="diff"]):has([data-diff]) [data-line]:not([data-diff])::before {
+    content: counter(mdx-line) "  ";
+    width: 2.75rem;
+    margin-right: 0.75rem;
+  }
+
+  .mdx-code-pre[data-no-line-numbers="true"]:not([data-language="diff"]) [data-line][data-diff="add"]::before {
+    content: "+ ";
+    color: #34d399;
+    user-select: none;
+    margin-right: 0.25rem;
+  }
+
+  .mdx-code-pre[data-no-line-numbers="true"]:not([data-language="diff"]) [data-line][data-diff="remove"]::before {
+    content: "- ";
+    color: #fb7185;
+    user-select: none;
+    margin-right: 0.25rem;
   }
 
   /* GitHub Profile README (/profile) scoped styling */

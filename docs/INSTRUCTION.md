@@ -129,9 +129,9 @@ Kết quả hiển thị của 5 loại hộp thông báo:
 > [!CAUTION]
 > Hành động có nguy cơ gây mất dữ liệu hoặc khó khôi phục.
 
-## Khối mã nguồn (Code Blocks)
+## Khối mã nguồn & Code Diff
 
-Dùng cặp ba dấu backtick (` ``` `) kèm định danh ngôn ngữ của Shiki (`ts`, `tsx`, `js`, `bash`, `sql`, `yaml`, `json`, `dockerfile`, `python`, `go`…) để tô màu cú pháp và bật nút sao chép nhanh:
+Dùng cặp ba dấu backtick (` ``` `) kèm định danh ngôn ngữ của Shiki (`ts`, `tsx`, `js`, `bash`, `sql`, `yaml`, `json`, `dockerfile`, `python`, `go`…) để tô màu cú pháp, tự động **đánh số dòng** và bật nút sao chép nhanh:
 
 ````md
 ```ts
@@ -139,6 +139,42 @@ export function calculateReadingTime(content: string): number {
     const words = content.trim().split(/\s+/).length;
     return Math.max(1, Math.ceil(words / 200));
 }
+```
+````
+
+### Tùy chọn ẩn số dòng (`noLineNumbers`)
+
+Mặc định mọi khối code đều hiển thị số dòng ở lề trái. Thêm flag `noLineNumbers` sau tên ngôn ngữ khi cần ẩn số dòng (ví dụ với lệnh terminal ngắn):
+
+````md
+```bash noLineNumbers
+pnpm check
+```
+````
+
+### Code Diff (Đánh dấu dòng thêm / xóa)
+
+Hỗ trợ 2 cách viết, tự động hiện badge `+N` / `-M` trên thanh tiêu đề và **sao chép thông minh** (bỏ qua các dòng bị xóa khi nhấn nút Copy):
+
+1. **Marker nội tuyến trong mọi ngôn ngữ** (`// [!code ++]`, `// [!code --]`, `# [!code ++]`, `-- [!code ++]`, `/* [!code ++] */`, `<!-- [!code ++] -->`):
+
+````md
+```ts
+export async function saveConfig(accent: string) {
+    const legacyMode = true; // [!code --]
+    const strictValidation = true; // [!code ++]
+    return { accent, strictValidation }; // [!code ++]
+}
+```
+````
+
+2. **Khối `diff` chuẩn thống nhất** (bắt đầu dòng bằng `+` hoặc `-`, bỏ qua header `+++` / `---`):
+
+````md
+```diff
+- const oldLimit = 64;
++ const newLimit = 1024;
+  return newLimit;
 ```
 ````
 
