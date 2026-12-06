@@ -4,14 +4,10 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import rehypePrettyCode from "rehype-pretty-code";
 import remarkGfm from "remark-gfm";
 import { createMDXComponents } from "../../../mdx-components";
+import { rehypePrettyCodeOptions } from "@/lib/mdx-options";
 import { getDocsConfig } from "@/lib/site-settings";
 import { extractTocHeadings } from "@/lib/toc";
 import DocsPage, { type RenderedDocSection } from "@/components/features/docs/DocsPage";
-
-const rehypePrettyCodeOptions = {
-    theme: "github-dark",
-    keepBackground: true,
-};
 
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getTranslations("docs");

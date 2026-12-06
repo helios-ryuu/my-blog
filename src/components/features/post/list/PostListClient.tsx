@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { PostCard, PostListItem } from "@/components/features/post";
 import Select from "@/components/ui/Select";
 import MultiSelect from "@/components/ui/MultiSelect";
 import { Button } from "@/components/ui/Button";
-import { ChevronLeft, ChevronRight, LayoutGrid, List } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid, List, Network } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { startNavigationLoading } from "@/lib/navigation-loading";
 import { usePostFilter } from "@/contexts/PostFilterContext";
@@ -20,7 +21,12 @@ import {
     type PostType,
 } from "@/types/database";
 
-type ViewMode = "card" | "list";
+const PostKnowledgeGraph = dynamic(
+    () => import("@/components/features/post/list/PostKnowledgeGraph"),
+    { ssr: false },
+);
+
+type ViewMode = "card" | "list" | "graph";
 
 interface PostListClientProps {
     posts: PostMeta[];
@@ -222,6 +228,7 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
     const viewOptions = [
         { value: "card", label: t("viewCard"), icon: LayoutGrid },
         { value: "list", label: t("viewList"), icon: List },
+        { value: "graph", label: t("viewGraph"), icon: Network },
     ];
 
     const renderHeader = (label: string) => {
@@ -313,8 +320,15 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
                     </div>
 
                     <div className="flex w-full items-center gap-2 lg:ml-auto lg:w-auto lg:self-end">
-                        <div className="flex items-center gap-1.5 text-xs text-(--foreground-dim)">
-                            {viewMode === "card" ? <LayoutGrid className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
+                        <div className="flex items-center gap-1.5 text-xs text-(--foreground-dim) shrink-0">
+                            {viewMode === "graph" ? (
+                                <Network className="w-3.5 h-3.5" />
+                            ) : viewMode === "list" ? (
+                                <List className="w-3.5 h-3.5" />
+                            ) : (
+                                <LayoutGrid className="w-3.5 h-3.5" />
+                            )}
+                            <span className="whitespace-nowrap">{t("displayAs")}</span>
                         </div>
                         <Select
                             value={viewMode}
@@ -350,7 +364,16 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
             )}
 
             <div className={`mt-4 relative overflow-hidden ${!isMobile ? 'min-h-[300px]' : ''}`}>
-                {viewMode === "list" ? (
+                {viewMode === "graph" ? (
+                    filteredPosts.length > 0 && (
+                        <PostKnowledgeGraph
+                            posts={filteredPosts}
+                            allCategories={allCategories}
+                            onSelectCategory={(slug) => handleCategoryChange(slug)}
+                            onSelectTag={(tag) => updateUrl({ tags: [tag] })}
+                        />
+                    )
+                ) : viewMode === "list" ? (
                     <div className="flex flex-col gap-2 overflow-x-auto pb-2">
                         <div className="min-w-[1180px]">
                             <div className="grid grid-cols-[4fr_3fr_90px_90px_120px_120px_120px] gap-4 px-4 py-2 text-xs font-semibold text-(--foreground-dim) border-b border-(--border-color) mb-4">
@@ -458,7 +481,7 @@ export default function PostListClient({ posts, allTags, allCategories }: PostLi
                 )}
             </div>
 
-            {filteredPosts.length > postsPerPage && (
+            {viewMode !== "graph" && filteredPosts.length > postsPerPage && (
                 <div className="mt-2 flex items-center justify-center gap-4">
                     <button
                         type="button"

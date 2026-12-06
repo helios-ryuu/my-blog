@@ -20,7 +20,19 @@ import {
     type StickyAnimationType,
     type StickySpec,
 } from "@/config/overlay-effects";
-import { isSafeUrl } from "@/lib/sanitize-html";
+import {
+    addError,
+    addWarning,
+    createValidationContext,
+    isPlainRecord,
+    isSafeAssetUrl,
+    parseYamlDocument,
+    readBoolean,
+    readEnum,
+    readNumber,
+    readRange,
+    type YamlValidationContext,
+} from "@/lib/yaml-validation";
 
 const MAX_OVERLAY_YAML_BYTES = 64 * 1024;
 const MAX_SPRITE_GRID_INDEX = 256;
@@ -55,36 +67,16 @@ const STICKY_ANCHORS: readonly StickyAnchor[] = [
 const STICKY_ANIMATIONS: readonly StickyAnimationType[] = ["none", "float", "sway", "pulse", "twinkle", "spin"];
 const PLACEHOLDER_URL_RE = /(?:example\.com|your-bucket|your-cdn|localhost:0|placeholder)/i;
 
-type ValidationContext = {
-    errors: OverlayYamlValidationError[];
-    warnings: OverlayYamlValidationWarning[];
-};
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function addError(ctx: ValidationContext, path: string, message: string, line?: number, col?: number) {
-    ctx.errors.push({ path, message, line, col });
-}
-
-function addWarning(ctx: ValidationContext, path: string, message: string) {
-    ctx.warnings.push({ path, message });
-}
-
-function isSafeDownloadableAssetUrl(url: string): boolean {
-    const trimmed = url.trim();
-    if (!trimmed) return false;
-    if (trimmed.startsWith("#") || trimmed.toLowerCase().startsWith("mailto:")) return false;
-    return isSafeUrl(trimmed, { allowRelative: true });
-}
+type ValidationContext = YamlValidationContext;
+const readNumberRangeTuple = readRange;
+const isSafeDownloadableAssetUrl = isSafeAssetUrl;
 
 function checkAssetUrlWarnings(ctx: ValidationContext, url: string, path: string) {
     if (!url.trim()) {
         addWarning(ctx, path, "No asset URL configured yet");
         return;
     }
-    if (!isSafeDownloadableAssetUrl(url)) {
+    if (!isSafeAssetUrl(url)) {
         addWarning(ctx, path, "Asset URL is invalid; provide an http(s) URL or relative path starting with /");
         return;
     }
@@ -94,102 +86,6 @@ function checkAssetUrlWarnings(ctx: ValidationContext, url: string, path: string
     if (!/\.(png|webp|gif|avif|jpe?g|svg)(\?.*)?$/i.test(url) && !url.startsWith("/api/media/")) {
         addWarning(ctx, path, "Asset URL has no standard image extension (.png, .webp, .gif, .jpg, .avif)");
     }
-}
-
-function readBoolean(ctx: ValidationContext, obj: Record<string, unknown>, key: string, path: string, fallback: boolean): boolean {
-    if (!(key in obj) || obj[key] === undefined) return fallback;
-    if (typeof obj[key] !== "boolean") {
-        addError(ctx, path, "Must be a boolean (true or false)");
-        return fallback;
-    }
-    return obj[key];
-}
-
-function readNumber(
-    ctx: ValidationContext,
-    obj: Record<string, unknown>,
-    key: string,
-    path: string,
-    min: number,
-    max: number,
-    fallback: number,
-    integer = false,
-): number {
-    if (!(key in obj) || obj[key] === undefined) return fallback;
-    const raw = obj[key];
-    if (typeof raw !== "number" || !Number.isFinite(raw)) {
-        addError(ctx, path, `Must be a number between ${min} and ${max}`);
-        return fallback;
-    }
-    if (integer && !Number.isInteger(raw)) {
-        addError(ctx, path, `Must be an integer between ${min} and ${max}`);
-        return fallback;
-    }
-    if (raw < min || raw > max) {
-        addError(ctx, path, `Must be between ${min} and ${max}`);
-        return fallback;
-    }
-    return raw;
-}
-
-function readEnum<T extends string>(
-    ctx: ValidationContext,
-    obj: Record<string, unknown>,
-    key: string,
-    path: string,
-    allowed: readonly T[],
-    fallback: T,
-): T {
-    if (!(key in obj) || obj[key] === undefined) return fallback;
-    const raw = obj[key];
-    if (typeof raw !== "string" || !allowed.includes(raw as T)) {
-        addError(ctx, path, `Must be one of: ${allowed.join(", ")}`);
-        return fallback;
-    }
-    return raw as T;
-}
-
-function readNumberRangeTuple(
-    ctx: ValidationContext,
-    obj: Record<string, unknown>,
-    key: string,
-    path: string,
-    min: number,
-    max: number,
-    fallback: [number, number],
-    integer = false,
-): [number, number] {
-    if (!(key in obj) || obj[key] === undefined) return fallback;
-    const raw = obj[key];
-    if (typeof raw === "number" && Number.isFinite(raw)) {
-        if (integer && !Number.isInteger(raw)) {
-            addError(ctx, path, `Must be an integer or [min, max] between ${min} and ${max}`);
-            return fallback;
-        }
-        if (raw < min || raw > max) {
-            addError(ctx, path, `Must be between ${min} and ${max}`);
-            return fallback;
-        }
-        return [raw, raw];
-    }
-    if (!Array.isArray(raw) || raw.length !== 2) {
-        addError(ctx, path, `Must be a 2-element array [min, max] between ${min} and ${max}`);
-        return fallback;
-    }
-    const [a, b] = raw;
-    if (typeof a !== "number" || !Number.isFinite(a) || typeof b !== "number" || !Number.isFinite(b)) {
-        addError(ctx, path, "Range bounds must be finite numbers");
-        return fallback;
-    }
-    if (integer && (!Number.isInteger(a) || !Number.isInteger(b))) {
-        addError(ctx, path, "Range bounds must be integers");
-        return fallback;
-    }
-    if (a < min || b > max || a > b) {
-        addError(ctx, path, `Range bounds must satisfy ${min} <= min <= max <= ${max}`);
-        return fallback;
-    }
-    return [a, b];
 }
 
 function parseSpriteAnimationDef(
@@ -875,47 +771,17 @@ export function validateOverlayEffectManifestYaml(
     rawYaml: string,
     options: { existingNames?: readonly string[] } = {},
 ): ValidateOverlayManifestResult {
-    if (typeof rawYaml !== "string" || !rawYaml.trim()) {
+    const docResult = parseYamlDocument(rawYaml, MAX_OVERLAY_YAML_BYTES);
+    if (!docResult.ok) {
         return {
             ok: false,
-            errors: [{ path: "yaml", message: "YAML manifest cannot be empty", line: 1, col: 1 }],
+            errors: docResult.errors,
             warnings: [],
         };
     }
 
-    const byteLength = new TextEncoder().encode(rawYaml).length;
-    if (byteLength > MAX_OVERLAY_YAML_BYTES) {
-        return {
-            ok: false,
-            errors: [{ path: "yaml", message: `YAML exceeds maximum size of ${MAX_OVERLAY_YAML_BYTES / 1024} KB` }],
-            warnings: [],
-        };
-    }
-
-    const doc = parseDocument(rawYaml, { prettyErrors: true });
-    if (doc.errors.length > 0) {
-        return {
-            ok: false,
-            errors: doc.errors.map((err) => ({
-                path: "syntax",
-                message: err.message.split("\n")[0] || "YAML syntax error",
-                line: err.linePos?.[0]?.line,
-                col: err.linePos?.[0]?.col,
-            })),
-            warnings: [],
-        };
-    }
-
-    const parsed = doc.toJS();
-    if (!isPlainRecord(parsed)) {
-        return {
-            ok: false,
-            errors: [{ path: "root", message: "Root YAML value must be a manifest object", line: 1, col: 1 }],
-            warnings: [],
-        };
-    }
-
-    const ctx: ValidationContext = { errors: [], warnings: [] };
+    const parsed = docResult.root;
+    const ctx = createValidationContext();
 
     if (parsed.apiVersion !== OVERLAY_API_VERSION) {
         addError(ctx, "apiVersion", `apiVersion must be "${OVERLAY_API_VERSION}"`);

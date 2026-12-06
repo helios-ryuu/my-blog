@@ -93,7 +93,7 @@ export default function ManagementTab({
         : tCommon("refresh");
 
     return (
-        <div className="rounded-xl border border-(--border-color) bg-background/50 backdrop-blur-xs p-5 md:p-6 shadow-xs space-y-8">
+        <div className="rounded-xl border border-(--border-color) bg-background/50 backdrop-blur-xs p-5 md:p-6 shadow-xs space-y-6">
             {/* Top Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-(--border-color)/70">
                 <div>

@@ -137,13 +137,16 @@ export function createMDXComponents(components: MDXComponents = {}): MDXComponen
             </li>
         ),
 
-        // Inline code - for code blocks, code inside pre will have styles reset
+        // Inline code - for code blocks, code inside pre passes through cleanly
         code: ({ children, className, ...props }) => {
-            // If has language class, it's inside a pre block - pass through
-            if (className?.includes('language-')) {
+            const isBlockCode = Boolean(
+                className?.includes("language-")
+                || "data-language" in props
+                || "data-theme" in props,
+            );
+            if (isBlockCode) {
                 return <code className={className} {...props}>{children}</code>;
             }
-            // Inline code styling
             return (
                 <code
                     className={`mdx-inline-code ${className || ''}`}

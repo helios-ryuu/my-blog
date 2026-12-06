@@ -71,7 +71,7 @@ export default function PostBackground({ className = '' }: PostBackgroundProps) 
         liquidRadius={1.2}
         liquidWobbleSpeed={isMobile ? 3 : 5}
         speed={0.6}
-        edgeFade={0.25}
+        edgeFade={0}
         transparent={true}
         className={`w-full h-full transition-opacity duration-700 ${isLight ? (isMobile ? 'opacity-20' : 'opacity-25') : (isMobile ? 'opacity-25' : 'opacity-35')}`}
       />

@@ -34,7 +34,7 @@ export default async function PostPage() {
     ]);
 
     return (
-        <div className="relative min-h-screen w-full px-3 pb-4 md:px-18">
+        <div className="relative min-h-screen w-full max-w-[1640px] mx-auto px-4 sm:px-8 pb-6 md:px-20 lg:px-24 xl:px-28">
             <div className="relative z-10 mx-auto">
                 <PageHeader
                     title={t("postLabel")}

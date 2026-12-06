@@ -22,6 +22,7 @@ import { MDXRemote, type MDXRemoteSerializeResult } from "next-mdx-remote";
 import remarkGfm from "remark-gfm";
 import { useTranslations } from "next-intl";
 import { mdxComponents } from "@/../mdx-components";
+import { rehypeClientCodeDiff } from "@/lib/mdx-options";
 import { DEFAULT_DOCS_CONFIG, type DocItem, type DocsConfig } from "@/data/docs-content";
 import { slugifyText } from "@/lib/mdx-frontmatter";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
@@ -143,7 +144,10 @@ export default function DocsEditorModal({
             setIsRendering(true);
             try {
                 const compiled = await serialize(content, {
-                    mdxOptions: { remarkPlugins: [remarkGfm] },
+                    mdxOptions: {
+                        remarkPlugins: [remarkGfm],
+                        rehypePlugins: [rehypeClientCodeDiff],
+                    },
                 });
                 if (!cancelled) setMdxSource(compiled);
             } catch {

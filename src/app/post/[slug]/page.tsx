@@ -4,10 +4,12 @@ import { extractTocHeadings } from "@/lib/toc";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { createMDXComponents } from "../../../../mdx-components";
+import { rehypePrettyCodeOptions } from "@/lib/mdx-options";
 import rehypePrettyCode from "rehype-pretty-code";
 import remarkGfm from "remark-gfm";
 import Image from "next/image";
 import { RelatedPosts, MobileTocBar, PostMeta, PostShareActions, PostCategoryBadge, SeriesNavigation, TableOfContents } from "@/components/features/post";
+import ZenPostShell from "@/components/features/post/detail/ZenPostShell";
 import TagList from "@/components/ui/TagList";
 import { Metadata } from "next";
 import { unstable_cache } from "next/cache";
@@ -93,11 +95,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
 }
 
-const rehypePrettyCodeOptions = {
-    theme: "github-dark",
-    keepBackground: true,
-};
-
 export default async function BlogPostPage({ params }: Props) {
     const { slug } = await params;
     const post = await getCachedPost(slug);
@@ -115,21 +112,12 @@ export default async function BlogPostPage({ params }: Props) {
     const { content: _discardContent, ...postSummary } = post;
 
     return (
-        <div className="flex flex-col bg-background">
-            {/* Mobile TOC Bar - below md */}
-            <div className="shrink-0 z-40 md:hidden">
-                <MobileTocBar title={post.title} headings={headings} />
-            </div>
-
-            <div className="flex gap-2 px-4 md:px-0 max-w-dvw mx-auto w-full">
-                <aside className="hidden md:block w-68 flex-none border-r border-(--border-color)">
-                    <div className="sticky top-0 h-[calc(100vh-6rem)] overflow-hidden">
-                        <TableOfContents headings={headings} />
-                    </div>
-                </aside>
-
-                {/* Main Content */}
-                <article className="flex-1 min-w-0 mx-auto py-6 md:py-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-20">
+        <ZenPostShell
+            headings={headings}
+            mobileToc={<MobileTocBar title={post.title} headings={headings} />}
+            desktopToc={<TableOfContents headings={headings} />}
+            article={
+                <>
                     <header className="mb-8">
                         {/* Cover image (FR_POST_03) */}
                         {post.image && (
@@ -179,15 +167,9 @@ export default async function BlogPostPage({ params }: Props) {
                             </div>
                         )}
                     </div>
-                </article>
-
-                {/* Related posts panel */}
-                <aside className="hidden xl:block w-72 flex-none pt-6 pb-10 pr-4">
-                    <div className="sticky top-0 max-h-[calc(100vh-6rem)] overflow-y-auto">
-                        <RelatedPosts posts={relatedPosts} />
-                    </div>
-                </aside>
-            </div>
-        </div>
+                </>
+            }
+            desktopRelated={<RelatedPosts posts={relatedPosts} />}
+        />
     );
 }

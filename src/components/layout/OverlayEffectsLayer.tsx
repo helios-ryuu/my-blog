@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useOverlayEffects } from "@/contexts/OverlayEffectsContext";
+import { useZenReading } from "@/contexts/ZenReadingContext";
 import { useMounted } from "@/hooks";
 
 const ParticleOverlay = dynamic(() => import("@/components/overlay-effects/ParticleOverlay"), {
@@ -25,8 +26,9 @@ const StickyOverlay = dynamic(() => import("@/components/overlay-effects/StickyO
 export default function OverlayEffectsLayer() {
     const mounted = useMounted();
     const { config, activeItems, assetRevision, isPreviewModalOpen } = useOverlayEffects();
+    const { isZenMode } = useZenReading();
 
-    if (!mounted || isPreviewModalOpen || activeItems.length === 0) {
+    if (!mounted || isPreviewModalOpen || isZenMode || activeItems.length === 0) {
         return null;
     }
 

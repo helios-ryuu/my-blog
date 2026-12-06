@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { AdminCategory, AdminPost, AdminTag } from "@/types/admin";
 import type { DocsConfig } from "@/data/docs-content";
 import type { OverlayEffectsStore } from "@/config/overlay-effects";
+import type { ConfigurationPresetsStore } from "@/config/presets";
 import { useUser } from "@/contexts/UserContext";
 
 const EMPTY_DOCS_CONFIG: DocsConfig = { items: [] };
@@ -94,6 +95,13 @@ interface AdminCacheContextValue {
     isOverlayEffectsLoading: boolean;
     hasLoadedOverlayEffects: boolean;
     ensureOverlayEffectsLoaded: () => Promise<OverlayEffectsStore | null>;
+
+    // Configuration Presets (/admin)
+    presetsStore: ConfigurationPresetsStore | null;
+    setPresetsStore: (store: ConfigurationPresetsStore) => void;
+    isPresetsLoading: boolean;
+    hasLoadedPresets: boolean;
+    ensurePresetsLoaded: () => Promise<ConfigurationPresetsStore | null>;
 }
 
 const AdminCacheContext = createContext<AdminCacheContextValue | null>(null);
@@ -265,6 +273,45 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         return request;
     }, [hasLoadedOverlayEffects, overlayEffectsStore]);
 
+    // 5. Configuration Presets state
+    const [presetsStore, setPresetsStoreState] = useState<ConfigurationPresetsStore | null>(null);
+    const [isPresetsLoading, setIsPresetsLoading] = useState(false);
+    const [hasLoadedPresets, setHasLoadedPresets] = useState(false);
+    const presetsInFlightRef = useRef<Promise<ConfigurationPresetsStore | null> | null>(null);
+
+    const setPresetsStore = useCallback((nextStore: ConfigurationPresetsStore) => {
+        setPresetsStoreState(nextStore);
+        setHasLoadedPresets(true);
+    }, []);
+
+    const ensurePresetsLoaded = useCallback(async (): Promise<ConfigurationPresetsStore | null> => {
+        if (hasLoadedPresets) return presetsStore;
+        if (presetsInFlightRef.current) return presetsInFlightRef.current;
+
+        const request = (async () => {
+            setIsPresetsLoading(true);
+            try {
+                const res = await fetch("/api/admin/presets", { cache: "no-store" });
+                const json = await res.json();
+                if (json.success && json.data) {
+                    const loaded = json.data as ConfigurationPresetsStore;
+                    setPresetsStoreState(loaded);
+                    setHasLoadedPresets(true);
+                    return loaded;
+                }
+            } catch {
+                // Keep empty presets store on transient load error
+            } finally {
+                setIsPresetsLoading(false);
+                presetsInFlightRef.current = null;
+            }
+            return null;
+        })();
+
+        presetsInFlightRef.current = request;
+        return request;
+    }, [hasLoadedPresets, presetsStore]);
+
     useEffect(() => {
         if (user) return;
         setPosts([]);
@@ -282,6 +329,9 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
         setOverlayEffectsStoreState(null);
         setHasLoadedOverlayEffects(false);
         overlayInFlightRef.current = null;
+        setPresetsStoreState(null);
+        setHasLoadedPresets(false);
+        presetsInFlightRef.current = null;
     }, [user]);
 
     const refreshDatabaseData = useCallback(async (onError?: (msg: string) => void) => {
@@ -341,6 +391,11 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 isOverlayEffectsLoading,
                 hasLoadedOverlayEffects,
                 ensureOverlayEffectsLoaded,
+                presetsStore,
+                setPresetsStore,
+                isPresetsLoading,
+                hasLoadedPresets,
+                ensurePresetsLoaded,
             }}
         >
             {children}

@@ -114,10 +114,12 @@ create table if not exists public.site_settings (
     constraint site_settings_key_format check (key ~ '^[a-z][a-z0-9_]*$')
 );
 
--- Public settings keys stored as JSONB:
---   - 'accent_color': hex string (e.g. "#ff6b2b")
---   - 'banner_config': bilingual BannerConfig JSON object
---   - 'docs_config': DocsConfig JSON object ({ items: DocItem[] })
+-- Settings keys stored as JSONB in site_settings:
+--   - 'accent_color' (is_public = true): hex string (e.g. "#ff6b2b")
+--   - 'banner_config' (is_public = true): bilingual BannerConfig JSON object
+--   - 'docs_config' (is_public = true): DocsConfig JSON object ({ items: DocItem[] })
+--   - 'overlay_effects_config' (is_public = true): OverlayEffectsStore v2 JSON object
+--   - 'configuration_presets' (is_public = false): ConfigurationPresetsStore v1 JSON object (Admin only)
 insert into public.site_settings (key, value, is_public)
 values ('accent_color', to_jsonb('#ff6b2b'::text), true)
 on conflict (key) do nothing;

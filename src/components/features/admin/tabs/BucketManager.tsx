@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, type ChangeEvent, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import {
-    AlertTriangle,
     Upload,
     Trash2,
     Copy,
@@ -13,15 +11,11 @@ import {
     File as FileIcon,
     RefreshCw,
     Pencil,
-    X,
     Search,
     FolderPlus,
     Folder,
-    FolderOpen,
-    FolderInput,
     ChevronRight,
     Home,
-    ExternalLink,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@/components/ui/Button";
@@ -31,211 +25,24 @@ import { formatLocalizedDateTime } from "@/lib/format";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useAdminCache, formatLoadedTime } from "@/contexts/AdminCacheContext";
 import { useOverlayEffects } from "@/contexts/OverlayEffectsContext";
-
-interface BucketEntry {
-    name: string;
-    path: string;
-    publicUrl: string;
-    size: number;
-    mimetype: string;
-    createdAt: string | null;
-    updatedAt: string | null;
-}
-
-interface BucketFolder {
-    name: string;
-    path: string;
-    size?: number;
-    fileCount?: number;
-}
-
-interface BucketManagerProps {
-    mode?: "manage" | "picker";
-    initialPrefix?: string;
-    onPick?: (file: BucketEntry) => void;
-}
-
-type ContextMenuTarget =
-    | { type: "file"; file: BucketEntry }
-    | { type: "folder"; folder: BucketFolder };
-
-interface DuplicateUploadItem {
-    file: File;
-    name: string;
-    originalName: string;
-    previewUrl: string;
-    error: string | null;
-}
-
-interface MoveTargetState {
-    type: "file" | "folder";
-    from: string;
-    name: string;
-    currentParent: string;
-}
-
-const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"];
-const isImage = (name: string) => IMAGE_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext));
-
-function getPreviewSrc(file: BucketEntry): string {
-    if (!file.updatedAt) return file.publicUrl;
-    const sep = file.publicUrl.includes("?") ? "&" : "?";
-    return `${file.publicUrl}${sep}v=${encodeURIComponent(file.updatedAt)}`;
-}
-
-function formatSize(bytes: number): string {
-    if (!bytes) return "—";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function BucketContextMenu({
-    x,
-    y,
-    target,
-    onClose,
-    onRename,
-    onMove,
-    onOpenTab,
-    onCopyUrl,
-    onDelete,
-}: {
-    x: number;
-    y: number;
-    target: ContextMenuTarget;
-    onClose: () => void;
-    onRename: () => void;
-    onMove: () => void;
-    onOpenTab: () => void;
-    onCopyUrl?: () => void;
-    onDelete: () => void;
-}) {
-    const t = useTranslations("admin");
-    const tCommon = useTranslations("common");
-    const menuRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const handleOutside = (e: MouseEvent | TouchEvent) => {
-            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-                onClose();
-            }
-        };
-        const handleScroll = () => onClose();
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-
-        document.addEventListener("mousedown", handleOutside);
-        document.addEventListener("touchstart", handleOutside);
-        document.addEventListener("scroll", handleScroll, true);
-        document.addEventListener("keydown", handleKeyDown);
-        return () => {
-            document.removeEventListener("mousedown", handleOutside);
-            document.removeEventListener("touchstart", handleOutside);
-            document.removeEventListener("scroll", handleScroll, true);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [onClose]);
-
-    const menuW = 210;
-    const menuH = target.type === "file" ? 210 : 175;
-    const clampedLeft = typeof window !== "undefined"
-        ? Math.min(Math.max(8, x), Math.max(8, window.innerWidth - menuW - 8))
-        : x;
-    const clampedTop = typeof window !== "undefined"
-        ? Math.min(Math.max(8, y), Math.max(8, window.innerHeight - menuH - 8))
-        : y;
-
-    if (typeof document === "undefined") return null;
-
-    return createPortal(
-        <div
-            ref={menuRef}
-            role="menu"
-            style={{ left: `${clampedLeft}px`, top: `${clampedTop}px` }}
-            className="fixed z-[160] min-w-[200px] p-1 rounded-md border border-(--border-color) bg-background shadow-lg flex flex-col"
-            onContextMenu={(e) => e.preventDefault()}
-        >
-            <button
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onRename();
-                    onClose();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent/20 rounded-md cursor-pointer transition-colors text-left"
-            >
-                <Pencil className="w-4 h-4 shrink-0" />
-                <span className="whitespace-nowrap">
-                    {target.type === "folder" ? t("renameFolderMenu") : t("renameFileMenu")}
-                </span>
-            </button>
-
-            <button
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onMove();
-                    onClose();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent/20 rounded-md cursor-pointer transition-colors text-left"
-            >
-                <FolderInput className="w-4 h-4 shrink-0" />
-                <span className="whitespace-nowrap">{t("moveToFolder")}</span>
-            </button>
-
-            <button
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenTab();
-                    onClose();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent/20 rounded-md cursor-pointer transition-colors text-left"
-            >
-                <ExternalLink className="w-4 h-4 shrink-0" />
-                <span className="whitespace-nowrap">{t("openInNewTab")}</span>
-            </button>
-
-            {target.type === "file" && onCopyUrl && (
-                <button
-                    type="button"
-                    role="menuitem"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onCopyUrl();
-                        onClose();
-                    }}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-sm text-foreground hover:bg-accent/20 rounded-md cursor-pointer transition-colors text-left"
-                >
-                    <Copy className="w-4 h-4 shrink-0" />
-                    <span className="whitespace-nowrap">{t("copyUrl")}</span>
-                </button>
-            )}
-
-            <div className="my-1 border-t border-(--border-color)/50" />
-
-            <button
-                type="button"
-                role="menuitem"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete();
-                    onClose();
-                }}
-                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-500 hover:bg-red-500/15 rounded-md cursor-pointer transition-colors text-left"
-            >
-                <Trash2 className="w-4 h-4 shrink-0" />
-                <span className="whitespace-nowrap">{tCommon("delete")}</span>
-            </button>
-        </div>,
-        document.body,
-    );
-}
+import BucketContextMenu from "@/components/features/admin/bucket/BucketContextMenu";
+import {
+    BucketConflictModal,
+    BucketFileDetailModal,
+    BucketMoveModal,
+} from "@/components/features/admin/bucket/BucketModals";
+import {
+    formatBucketSize,
+    getBucketPreviewSrc,
+    isBucketImage,
+    type BucketEntry,
+    type BucketFolder,
+    type BucketManagerProps,
+    type ContextMenuTarget,
+    type DuplicateUploadItem,
+    type MoveTargetState,
+    type RenameState,
+} from "@/components/features/admin/bucket/types";
 
 export default function BucketManager({
     mode = "manage",
@@ -263,7 +70,7 @@ export default function BucketManager({
     const [isCreatingFolder, setIsCreatingFolder] = useState(false);
     const [selectedFile, setSelectedFile] = useState<BucketEntry | null>(null);
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-    const [renameState, setRenameState] = useState<{ from: string; to: string; type: "file" | "folder" } | null>(null);
+    const [renameState, setRenameState] = useState<RenameState | null>(null);
     const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; target: ContextMenuTarget } | null>(null);
 
@@ -473,8 +280,7 @@ export default function BucketManager({
     }
 
     function handleDragEnter(e: DragEvent<HTMLDivElement>) {
-        if (mode !== "manage") return;
-        if (!e.dataTransfer.types.includes("Files")) return;
+        if (mode !== "manage" || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         e.stopPropagation();
         dragCounterRef.current += 1;
@@ -482,8 +288,7 @@ export default function BucketManager({
     }
 
     function handleDragOver(e: DragEvent<HTMLDivElement>) {
-        if (mode !== "manage") return;
-        if (!e.dataTransfer.types.includes("Files")) return;
+        if (mode !== "manage" || !e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = "copy";
@@ -673,7 +478,7 @@ export default function BucketManager({
                         </span>
                         {totalBucketStats !== null && (
                             <span className="rounded-sm border border-(--border-color) bg-foreground/5 px-2 py-0.5 text-xs text-foreground/60">
-                                {t("totalStorage")}: {formatSize(totalBucketStats.totalSize)} ({totalBucketStats.totalFiles} {t("filesCount")})
+                                {t("totalStorage")}: {formatBucketSize(totalBucketStats.totalSize)} ({totalBucketStats.totalFiles} {t("filesCount")})
                             </span>
                         )}
                     </div>
@@ -863,7 +668,7 @@ export default function BucketManager({
                                         <p className="text-sm font-medium text-foreground truncate">{f.name}/</p>
                                         <p className="text-xs text-foreground/50 break-all">{f.path}</p>
                                         <div className="flex items-center gap-2 text-xs text-foreground/50">
-                                            <span>{formatSize(f.size ?? 0)}</span>
+                                            <span>{formatBucketSize(f.size ?? 0)}</span>
                                             <span>•</span>
                                             <span>{f.fileCount ?? 0} {t("filesCount")}</span>
                                         </div>
@@ -904,9 +709,9 @@ export default function BucketManager({
                                     className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                                 >
                                     <div className="w-10 h-10 rounded-md overflow-hidden bg-foreground/5 shrink-0 flex items-center justify-center relative">
-                                        {isImage(file.name) ? (
+                                        {isBucketImage(file.name) ? (
                                             <Image
-                                                src={getPreviewSrc(file)}
+                                                src={getBucketPreviewSrc(file)}
                                                 alt={file.name}
                                                 fill
                                                 sizes="40px"
@@ -920,7 +725,7 @@ export default function BucketManager({
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-medium text-foreground truncate">{file.name}</p>
                                         <div className="flex items-center gap-2 text-xs text-foreground/50">
-                                            <span>{formatSize(file.size)}</span>
+                                            <span>{formatBucketSize(file.size)}</span>
                                             {file.createdAt && (
                                                 <>
                                                     <span>•</span>
@@ -959,7 +764,6 @@ export default function BucketManager({
                 )}
             </div>
 
-            {/* Right-click context menu */}
             {contextMenu && (
                 <BucketContextMenu
                     x={contextMenu.x}
@@ -967,21 +771,12 @@ export default function BucketManager({
                     target={contextMenu.target}
                     onClose={() => setContextMenu(null)}
                     onRename={() => {
-                        if (contextMenu.target.type === "folder") {
-                            setSelectedFile(null);
-                            setRenameState({
-                                from: contextMenu.target.folder.path,
-                                to: contextMenu.target.folder.name,
-                                type: "folder",
-                            });
-                        } else {
-                            setSelectedFile(null);
-                            setRenameState({
-                                from: contextMenu.target.file.path,
-                                to: contextMenu.target.file.name,
-                                type: "file",
-                            });
-                        }
+                        setSelectedFile(null);
+                        setRenameState(
+                            contextMenu.target.type === "folder"
+                                ? { from: contextMenu.target.folder.path, to: contextMenu.target.folder.name, type: "folder" }
+                                : { from: contextMenu.target.file.path, to: contextMenu.target.file.name, type: "file" },
+                        );
                     }}
                     onMove={() => void openMoveModal(contextMenu.target)}
                     onOpenTab={() => {
@@ -1012,362 +807,51 @@ export default function BucketManager({
                 />
             )}
 
-            {/* Duplicate filename conflict modal */}
-            {activeConflict && typeof document !== "undefined" && createPortal(
-                <div
-                    className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
-                    onClick={() => !isRetryingConflict && setShowConflictDiscardWarning(true)}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t("uploadConflictTitle")}
-                        className="w-full max-w-md rounded-xl border border-(--border-color) bg-background shadow-2xl overflow-hidden"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-(--border-color)">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                                {t("uploadConflictTitle")}
-                            </h3>
-                            <button
-                                type="button"
-                                aria-label={tCommon("close")}
-                                disabled={isRetryingConflict}
-                                onClick={() => setShowConflictDiscardWarning(true)}
-                                className="p-1 rounded hover:bg-foreground/10 text-foreground/60 hover:text-foreground cursor-pointer"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
+            <BucketConflictModal
+                activeConflict={activeConflict}
+                showDiscardWarning={showConflictDiscardWarning}
+                isRetrying={isRetryingConflict}
+                onNameChange={(val) =>
+                    setConflictQueue((prev) => prev.map((item, i) => (i === 0 ? { ...item, name: val, error: null } : item)))
+                }
+                onRetryUpload={() => void handleRetryConflictUpload()}
+                onRequestClose={() => setShowConflictDiscardWarning(true)}
+                onDismissDiscardWarning={() => setShowConflictDiscardWarning(false)}
+                onConfirmDiscard={discardActiveConflict}
+            />
 
-                        <div className="p-5 space-y-4">
-                            <div className="flex items-center gap-3">
-                                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-(--border-color) bg-foreground/5">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                        src={activeConflict.previewUrl}
-                                        alt={activeConflict.originalName}
-                                        className="h-full w-full object-contain"
-                                    />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-medium text-foreground truncate">{activeConflict.originalName}</p>
-                                    <p className="text-[11px] text-foreground/55 mt-0.5">{t("uploadConflictHint")}</p>
-                                </div>
-                            </div>
+            <BucketMoveModal
+                moveTarget={moveTarget}
+                availableFolders={availableFolders}
+                isLoadingFolders={isLoadingFolders}
+                selectedDest={selectedMoveDest}
+                isMoving={isMoving}
+                onSelectDest={setSelectedMoveDest}
+                onClose={() => setMoveTarget(null)}
+                onConfirm={() => void handleConfirmMove()}
+            />
 
-                            <div className="space-y-1.5">
-                                <label className="text-xs font-medium text-foreground/75 block">
-                                    {t("newName")}
-                                </label>
-                                <input
-                                    type="text"
-                                    value={activeConflict.name}
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        setConflictQueue((prev) => prev.map((item, i) => (i === 0 ? { ...item, name: val, error: null } : item)));
-                                    }}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") void handleRetryConflictUpload();
-                                    }}
-                                    autoFocus
-                                    className="w-full rounded-md border border-(--border-color) bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-accent"
-                                />
-                                {activeConflict.error && (
-                                    <p className="text-xs text-red-500">{activeConflict.error}</p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-(--border-color)">
-                            <Button
-                                variant="cancel"
-                                size="xs"
-                                disabled={isRetryingConflict}
-                                onClick={() => setShowConflictDiscardWarning(true)}
-                            >
-                                {tCommon("cancel")}
-                            </Button>
-                            <Button
-                                variant="primary"
-                                size="xs"
-                                isLoading={isRetryingConflict}
-                                onClick={() => void handleRetryConflictUpload()}
-                            >
-                                {t("uploadConflictSave")}
-                            </Button>
-                        </div>
-                    </div>
-                </div>,
-                document.body,
-            )}
-
-            {/* Conflict unsaved cancel warning dialog */}
-            {showConflictDiscardWarning && typeof document !== "undefined" && createPortal(
-                <div
-                    className="fixed inset-0 z-[165] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
-                    onClick={() => setShowConflictDiscardWarning(false)}
-                >
-                    <div
-                        role="alertdialog"
-                        aria-modal="true"
-                        aria-label={t("uploadUnsavedTitle")}
-                        className="w-full max-w-md rounded-xl border border-(--border-color) bg-background shadow-2xl overflow-hidden"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-start gap-3 p-5">
-                            <div className="rounded-lg bg-amber-500/15 p-2 text-amber-500 shrink-0">
-                                <AlertTriangle size={18} />
-                            </div>
-                            <div className="min-w-0">
-                                <h4 className="text-sm font-bold text-foreground">{t("uploadUnsavedTitle")}</h4>
-                                <p className="text-xs text-foreground/65 mt-1 leading-relaxed">
-                                    {t("uploadUnsavedBody")}
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-(--border-color)/70">
-                            <Button variant="cancel" size="xs" onClick={() => setShowConflictDiscardWarning(false)}>
-                                {t("overlayEffectsKeepEditing")}
-                            </Button>
-                            <Button variant="danger" size="xs" onClick={discardActiveConflict}>
-                                {t("overlayEffectsDiscardClose")}
-                            </Button>
-                        </div>
-                    </div>
-                </div>,
-                document.body,
-            )}
-
-            {/* Move to folder modal */}
-            {moveTarget && typeof document !== "undefined" && createPortal(
-                <div
-                    className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
-                    onClick={() => !isMoving && setMoveTarget(null)}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={t("moveToFolder")}
-                        className="w-full max-w-md rounded-xl border border-(--border-color) bg-background shadow-2xl overflow-hidden"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-(--border-color)">
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                                {t("moveToFolder")}
-                            </h3>
-                            <button
-                                type="button"
-                                aria-label={tCommon("close")}
-                                disabled={isMoving}
-                                onClick={() => setMoveTarget(null)}
-                                className="p-1 rounded hover:bg-foreground/10 text-foreground/60 hover:text-foreground cursor-pointer"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-
-                        <div className="p-5 space-y-3">
-                            <p className="text-xs text-foreground/65">
-                                {t("moveSelectTarget", { name: moveTarget.name })}
-                            </p>
-
-                            {isLoadingFolders ? (
-                                <div className="py-6 text-center text-xs text-foreground/50">{t("loadingFiles")}</div>
-                            ) : (
-                                <div className="max-h-64 overflow-y-auto rounded-lg border border-(--border-color) divide-y divide-(--border-color)/60">
-                                    {["", ...availableFolders].map((folderPath) => {
-                                        const isInvalidSelf =
-                                            moveTarget.type === "folder" &&
-                                            (folderPath === moveTarget.from || folderPath.startsWith(`${moveTarget.from}/`));
-                                        const isCurrent = folderPath === moveTarget.currentParent;
-                                        const disabled = isInvalidSelf;
-                                        const selected = selectedMoveDest === folderPath;
-                                        return (
-                                            <button
-                                                key={folderPath || "__root__"}
-                                                type="button"
-                                                disabled={disabled}
-                                                onClick={() => setSelectedMoveDest(folderPath)}
-                                                className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                                                    selected ? "bg-accent/15 text-accent font-semibold" : "text-foreground/80 hover:bg-foreground/5"
-                                                }`}
-                                            >
-                                                <span className="flex items-center gap-2 min-w-0 truncate">
-                                                    <Folder size={14} className="shrink-0" />
-                                                    <span className="truncate font-mono">
-                                                        {folderPath ? `/${folderPath}` : `/ (${t("bucketMedia")})`}
-                                                    </span>
-                                                </span>
-                                                {isCurrent && (
-                                                    <span className="text-[10px] text-foreground/45 shrink-0">{t("currentFolderTag")}</span>
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-(--border-color)">
-                            <Button variant="cancel" size="xs" disabled={isMoving} onClick={() => setMoveTarget(null)}>
-                                {tCommon("cancel")}
-                            </Button>
-                            <Button
-                                variant="primary"
-                                size="xs"
-                                isLoading={isMoving}
-                                disabled={isMoving || selectedMoveDest === moveTarget.currentParent}
-                                onClick={() => void handleConfirmMove()}
-                            >
-                                {t("moveAction")}
-                            </Button>
-                        </div>
-                    </div>
-                </div>,
-                document.body,
-            )}
-
-            {/* Detail modal */}
-            {selectedFile && (
-                <div
-                    className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-                    onClick={() => {
-                        setSelectedFile(null);
-                        setDeleteConfirm(null);
-                        setRenameState(null);
-                    }}
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={selectedFile.name}
-                        className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 rounded-xl border border-(--border-color) bg-background shadow-2xl"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-semibold text-foreground truncate pr-4">{selectedFile.name}</h3>
-                            <button
-                                type="button"
-                                aria-label={tCommon("close")}
-                                onClick={() => {
-                                    setSelectedFile(null);
-                                    setDeleteConfirm(null);
-                                    setRenameState(null);
-                                }}
-                                className="p-1 text-foreground/50 hover:text-foreground cursor-pointer"
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <div className="aspect-video bg-foreground/5 rounded-lg overflow-hidden mb-4 flex items-center justify-center relative">
-                            {isImage(selectedFile.name) ? (
-                                <Image
-                                    src={getPreviewSrc(selectedFile)}
-                                    alt={selectedFile.name}
-                                    fill
-                                    sizes="100vw"
-                                    className="object-contain"
-                                    unoptimized
-                                />
-                            ) : (
-                                <FolderOpen size={64} className="text-foreground/30" />
-                            )}
-                        </div>
-
-                        <div className="text-sm text-foreground/60 mb-4 space-y-1">
-                            <p><span className="text-foreground/80">{t("fileSize")}:</span> {formatSize(selectedFile.size)}</p>
-                            <p className="break-all"><span className="text-foreground/80">{t("filePath")}:</span> {selectedFile.path}</p>
-                        </div>
-
-                        {renameState && renameState.from === selectedFile.path && renameState.type === "file" && (
-                            <div className="mb-4">
-                                <p className="text-sm text-foreground/70 mb-2">{t("newName")}</p>
-                                <p className="text-yellow-500 text-xs mb-2">
-                                    ⚠️ {t("renameWarning")}
-                                </p>
-                                <div className="flex gap-2">
-                                    <input
-                                        type="text"
-                                        value={renameState.to}
-                                        onChange={(e) => setRenameState({ ...renameState, to: e.target.value })}
-                                        className="flex-1 px-3 py-2 text-sm rounded-md border border-(--border-color) bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
-                                        autoFocus
-                                        onKeyDown={(e) => {
-                                            if (e.key === "Enter") handleRename();
-                                            if (e.key === "Escape") setRenameState(null);
-                                        }}
-                                    />
-                                    <Button variant="cancel" size="sm" onClick={() => setRenameState(null)}>{tCommon("cancel")}</Button>
-                                    <Button variant="primary" size="sm" onClick={handleRename}>{tCommon("save")}</Button>
-                                </div>
-                            </div>
-                        )}
-
-                        {deleteConfirm === selectedFile.path && (
-                            <div className="mb-4 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
-                                <p className="text-sm text-foreground font-medium mb-2">{t("deleteFileConfirm")}</p>
-                                <div className="flex gap-2">
-                                    <Button variant="cancel" size="sm" onClick={() => setDeleteConfirm(null)}>{tCommon("cancel")}</Button>
-                                    <Button variant="danger" size="sm" onClick={() => handleDelete(selectedFile.path, "file")}>{tCommon("delete")}</Button>
-                                </div>
-                            </div>
-                        )}
-
-                        {!renameState && deleteConfirm !== selectedFile.path && (
-                            <div className="grid grid-cols-2 gap-2">
-                                {mode === "picker" && (
-                                    <Button
-                                        variant="primary"
-                                        size="sm"
-                                        icon={<Check size={14} />}
-                                        onClick={() => onPick?.(selectedFile)}
-                                    >
-                                        {t("useFile")}
-                                    </Button>
-                                )}
-                                <Button
-                                    variant="utility"
-                                    size="sm"
-                                    icon={copiedUrl === selectedFile.publicUrl ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
-                                    onClick={() => copyUrl(selectedFile.publicUrl)}
-                                >
-                                    {copiedUrl === selectedFile.publicUrl ? t("copied") : t("copyUrl")}
-                                </Button>
-                                <a
-                                    href={selectedFile.publicUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm rounded-md border border-(--border-color) text-foreground/70 hover:border-accent hover:text-accent transition-colors"
-                                >
-                                    {t("openFile")}
-                                </a>
-                                {mode === "manage" && (
-                                    <>
-                                        <Button
-                                            variant="attention"
-                                            size="sm"
-                                            icon={<Pencil size={14} />}
-                                            onClick={() => setRenameState({ from: selectedFile.path, to: selectedFile.name, type: "file" })}
-                                        >
-                                            {t("rename")}
-                                        </Button>
-                                        <Button
-                                            variant="danger"
-                                            size="sm"
-                                            icon={<Trash2 size={14} />}
-                                            onClick={() => setDeleteConfirm(selectedFile.path)}
-                                        >
-                                            {tCommon("delete")}
-                                        </Button>
-                                    </>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            )}
+            <BucketFileDetailModal
+                file={selectedFile}
+                mode={mode}
+                copiedUrl={copiedUrl}
+                renameState={renameState}
+                deleteConfirm={deleteConfirm}
+                onClose={() => {
+                    setSelectedFile(null);
+                    setDeleteConfirm(null);
+                    setRenameState(null);
+                }}
+                onPick={onPick}
+                onCopyUrl={(url) => void copyUrl(url)}
+                onStartRename={(file) => setRenameState({ from: file.path, to: file.name, type: "file" })}
+                onRenameChange={(to) => setRenameState((prev) => (prev ? { ...prev, to } : null))}
+                onConfirmRename={() => void handleRename()}
+                onCancelRename={() => setRenameState(null)}
+                onRequestDelete={(path) => setDeleteConfirm(path)}
+                onCancelDelete={() => setDeleteConfirm(null)}
+                onConfirmDelete={(path) => void handleDelete(path, "file")}
+            />
         </div>
     );
 }
