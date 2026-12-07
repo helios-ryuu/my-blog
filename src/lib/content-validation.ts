@@ -55,7 +55,8 @@ function imageValue(value: unknown): string | null {
 }
 
 function optionalTextValue(value: unknown, field: string, max: number): string {
-    if (typeof value !== "string") throw new HttpError(400, `${field} must be a string`);
+    if (value === null || value === undefined) return "";
+    if (typeof value !== "string") throw new HttpError(400, `${field} must be a string or null`);
     const normalized = value.trim();
     if (normalized.length > max) throw new HttpError(400, `${field} must be ${max} characters or fewer`);
     return normalized;
@@ -220,6 +221,7 @@ function parseSeriesInput(value: unknown, partial: boolean): Partial<SeriesInput
         parsed.description = description || null;
     }
     if (!partial && (!parsed.name || !parsed.slug)) throw new HttpError(400, "name and slug are required");
+    if (!partial) parsed.description ??= null;
     return parsed;
 }
 

@@ -274,7 +274,7 @@ export default function PostEditorModal({
                                 mobileTab === "edit" ? "flex w-full" : "hidden"
                             } lg:flex lg:w-[var(--pane-width)]`}
                         >
-                            <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+                            <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 @container">
                                 <PostFormBody
                                     formData={formData}
                                     setFormData={setFormData}

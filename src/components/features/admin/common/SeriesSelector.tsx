@@ -32,9 +32,9 @@ export default function SeriesSelector({ series, value, onChange, onCreate }: Se
 
     return (
         <div className="relative">
-            <div className="flex h-10 overflow-hidden rounded-md border border-(--border-color) bg-background focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
+            <div className="flex h-9 overflow-hidden rounded-lg border border-(--border-color) bg-background focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/40">
                 <div className="relative min-w-0 flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" />
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-foreground/40" />
                     <input
                         value={query}
                         onFocus={() => setOpen(true)}
@@ -45,24 +45,24 @@ export default function SeriesSelector({ series, value, onChange, onCreate }: Se
                             setOpen(true);
                         }}
                         placeholder={t("selectSeries")}
-                        className="h-full w-full bg-transparent pl-9 pr-8 text-sm outline-none placeholder:text-foreground/45"
+                        className="h-full w-full bg-transparent pl-8 pr-7 text-sm outline-none placeholder:text-foreground/45"
                     />
                     {selected && (
                         <button
                             type="button"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => { setQuery(""); onChange(null); }}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/45 hover:text-foreground"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/45 hover:text-foreground cursor-pointer"
                             aria-label={t("clearSeries")}
                         >
-                            <X className="h-4 w-4" />
+                            <X className="h-3.5 w-3.5" />
                         </button>
                     )}
                 </div>
                 <button
                     type="button"
                     onClick={onCreate}
-                    className="inline-flex w-10 shrink-0 items-center justify-center border-l border-(--border-color) text-foreground/55 hover:bg-foreground/8 hover:text-accent"
+                    className="inline-flex w-9 shrink-0 items-center justify-center border-l border-(--border-color) text-foreground/55 hover:bg-foreground/8 hover:text-accent cursor-pointer transition-colors"
                     aria-label={t("createSeries")}
                     title={t("createSeries")}
                 >
@@ -70,7 +70,7 @@ export default function SeriesSelector({ series, value, onChange, onCreate }: Se
                 </button>
             </div>
             {open && (
-                <div className="absolute inset-x-0 top-full z-[70] mt-1 max-h-60 overflow-y-auto rounded-md border border-(--border-color) bg-background p-1 shadow-xl">
+                <div className="absolute inset-x-0 top-full z-[70] mt-1 max-h-60 overflow-y-auto rounded-lg border border-(--border-color) bg-background p-1 shadow-xl">
                     {options.length === 0 ? (
                         <p className="px-3 py-5 text-center text-sm text-foreground/50">{t("noMatchingSeries")}</p>
                     ) : options.map((item) => (
