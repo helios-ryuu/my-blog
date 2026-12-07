@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FolderOpen, Upload, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { ChevronDown, ChevronUp, FolderOpen, Loader2, Maximize2, Minimize2, SlidersHorizontal, Upload, X } from "lucide-react";
 import { FormField, FormInput, FormTextarea, FormSelectDropdown } from "../common/FormFields";
 import { TagSelector } from "../common/TagSelector";
 import MediaPickerModal from "../modals/MediaPickerModal";
@@ -61,6 +61,7 @@ export function PostFormBody({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
     const [isContentExpanded, setIsContentExpanded] = useState(false);
+    const [isSettingsOpen, setIsSettingsOpen] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [touched, setTouched] = useState<Set<string>>(new Set());
@@ -147,9 +148,24 @@ export function PostFormBody({
         }
     };
 
+    const hasMetadataError = Boolean(
+        submitted
+        && (
+            validationErrors.category
+            || validationErrors.level
+            || validationErrors.reading_time
+            || validationErrors.series_id
+            || validationErrors.series_order
+        ),
+    );
+    const settingsExpanded = isSettingsOpen || hasMetadataError;
+    const selectedCategoryName = categories.find((c) => c.slug === formData.category)?.name || formData.category;
+    const selectedSeriesName = series.find((s) => s.id === formData.series_id)?.name;
+
     return (
-        <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-3">
+            {/* Block 1: Title, Slug & Description */}
+            <div className="grid gap-2.5 grid-cols-1 @[520px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
                 <FormField
                     label={t("fieldTitle")}
                     required
@@ -170,10 +186,12 @@ export function PostFormBody({
                     />
                 </FormField>
 
-                <FormField label={t("fieldSlug")} required error={showError("slug")} hint={t("slugFieldHint")}>
+                <FormField label={t("fieldSlug")} required error={showError("slug")}>
                     <FormInput
                         name="slug"
                         value={formData.slug}
+                        placeholder={t("slugFieldHint")}
+                        className="font-mono text-xs"
                         hasError={showHasError("slug")}
                         onBlur={() => handleBlur("slug")}
                         onChange={(e) => handlePostFormChange(e, setFormData)}
@@ -197,148 +215,231 @@ export function PostFormBody({
                 />
             </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-                <FormField label={t("fieldCategory")} required>
-                    <FormSelectDropdown
-                        name="category"
-                        value={formData.category}
-                        options={categories.map((category) => ({
-                            value: category.slug,
-                            label: category.icon ? `${category.icon} ${category.name}` : category.name,
-                        }))}
-                        onChange={(value) => setFormData((prev) => ({ ...prev, category: value as PostCategory }))}
-                    />
-                </FormField>
+            {/* Block 2: Collapsible Post Settings Panel */}
+            <div className="rounded-xl border border-(--border-color)/80 bg-foreground/[0.02] overflow-hidden">
+                <button
+                    type="button"
+                    onClick={() => setIsSettingsOpen((prev) => !prev)}
+                    aria-expanded={settingsExpanded}
+                    aria-label={settingsExpanded ? t("collapseSettings") : t("expandSettings")}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left bg-foreground/[0.015] hover:bg-foreground/[0.03] transition-colors cursor-pointer"
+                >
+                    <div className="flex items-center gap-2 shrink-0">
+                        <SlidersHorizontal size={13} className="text-accent shrink-0" />
+                        <span className="text-xs font-semibold text-foreground/80">
+                            {t("postSettingsSection")}
+                        </span>
+                    </div>
+                    {!settingsExpanded && (
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[11px] text-foreground/55">
+                            <span className="truncate">{selectedCategoryName}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="shrink-0">{tPost(POST_LEVEL_LABEL_KEYS[formData.level])}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="shrink-0 tabular-nums">{formData.reading_time} {t("readingTimeShortUnit")}</span>
+                            {formData.post_type === "series" && selectedSeriesName && (
+                                <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="truncate">
+                                        {selectedSeriesName}{formData.series_order ? ` #${formData.series_order}` : ""}
+                                    </span>
+                                </>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span className="shrink-0 tabular-nums">
+                                {selectedTagIds.length} {t("fieldTags").toLowerCase()}
+                            </span>
+                        </div>
+                    )}
+                    {settingsExpanded ? (
+                        <ChevronUp size={14} className="shrink-0 text-foreground/55" />
+                    ) : (
+                        <ChevronDown size={14} className="shrink-0 text-foreground/55" />
+                    )}
+                </button>
 
-                <FormField label={t("fieldLevel")} required>
-                    <FormSelectDropdown
-                        name="level"
-                        value={formData.level}
-                        options={LEVELS.map((level) => ({
-                            value: level,
-                            label: tPost(POST_LEVEL_LABEL_KEYS[level]),
-                        }))}
-                        onChange={(value) => setFormData((prev) => ({ ...prev, level: value as PostLevel }))}
-                    />
-                </FormField>
+                {settingsExpanded && (
+                    <div className="border-t border-(--border-color)/60 p-3 space-y-3">
+                        {/* Row A: Category, Level & Reading Time */}
+                        <div className="grid gap-2.5 grid-cols-1 @[460px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7.5rem] items-start">
+                            <FormField label={t("fieldCategory")} required>
+                                <FormSelectDropdown
+                                    name="category"
+                                    value={formData.category}
+                                    options={categories.map((category) => ({
+                                        value: category.slug,
+                                        label: category.icon ? `${category.icon} ${category.name}` : category.name,
+                                    }))}
+                                    onChange={(value) => setFormData((prev) => ({ ...prev, category: value as PostCategory }))}
+                                />
+                            </FormField>
 
-                <FormField label={t("fieldReadingTime")} hint={t("readingTimeUnit")} required error={showError("reading_time")}>
-                    <FormInput
-                        name="reading_time"
-                        type="number"
-                        min={1}
-                        max={120}
-                        step={1}
-                        value={formData.reading_time}
-                        restrictToPositiveInteger
-                        hasError={showHasError("reading_time")}
-                        onBlur={() => handleBlur("reading_time")}
-                        onChange={(event) => setFormData((prev) => ({ ...prev, reading_time: Number(event.target.value) }))}
-                    />
-                </FormField>
-            </div>
+                            <FormField label={t("fieldLevel")} required>
+                                <FormSelectDropdown
+                                    name="level"
+                                    value={formData.level}
+                                    options={LEVELS.map((level) => ({
+                                        value: level,
+                                        label: tPost(POST_LEVEL_LABEL_KEYS[level]),
+                                    }))}
+                                    onChange={(value) => setFormData((prev) => ({ ...prev, level: value as PostLevel }))}
+                                />
+                            </FormField>
 
-            <FormField label={t("fieldPostType")} required>
-                <div className="inline-flex w-full rounded-md border border-(--border-color) bg-foreground/4 p-1 sm:w-auto">
-                    {(["standalone", "series"] as const).map((type) => (
-                        <button
-                            type="button"
-                            key={type}
-                            onClick={() => setFormData((previous) => ({
-                                ...previous,
-                                post_type: type,
-                                series_id: type === "standalone" ? null : previous.series_id,
-                                series_order: type === "standalone" ? null : previous.series_order,
-                            }))}
-                            className={`flex-1 sm:flex-none sm:min-w-32 rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${formData.post_type === type ? "bg-accent text-white shadow-sm" : "text-foreground/60 hover:text-foreground"}`}
-                        >
-                            {type === "standalone" ? t("typeStandalone") : t("typeSeries")}
-                        </button>
-                    ))}
-                </div>
-            </FormField>
+                            <FormField label={t("fieldReadingTime")} required error={showError("reading_time")}>
+                                <div className="relative">
+                                    <FormInput
+                                        name="reading_time"
+                                        type="number"
+                                        min={1}
+                                        max={120}
+                                        step={1}
+                                        value={formData.reading_time}
+                                        restrictToPositiveInteger
+                                        title={t("readingTimeUnit")}
+                                        className="pr-12 tabular-nums"
+                                        hasError={showHasError("reading_time")}
+                                        onBlur={() => handleBlur("reading_time")}
+                                        onChange={(event) => setFormData((prev) => ({ ...prev, reading_time: Number(event.target.value) }))}
+                                    />
+                                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-foreground/45">
+                                        {t("readingTimeShortUnit")}
+                                    </span>
+                                </div>
+                            </FormField>
+                        </div>
 
-            {formData.post_type === "series" && (
-                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
-                    <FormField label={t("fieldSeries")} required error={showError("series_id")}>
-                        <SeriesSelector
-                            series={series}
-                            value={formData.series_id}
-                            onCreate={() => onAddNewSeries?.()}
-                            onChange={(selected) => {
-                                setFormData((previous) => ({ ...previous, series_id: selected?.id ?? null, series_order: null }));
-                                if (selected) loadSeriesOrders(selected.id, true);
-                            }}
-                        />
-                    </FormField>
-                    <FormField
-                        label={t("fieldSeriesOrder")}
-                        required
-                        error={showError("series_order") || (formData.series_order && usedSeriesOrders.includes(formData.series_order) ? t("seriesOrderInUse") : undefined)}
-                        hint={isLoadingSeriesOrders
-                            ? t("loadingSeriesOrders")
-                            : usedSeriesOrders.length > 0
-                                ? t("usedSeriesOrders", { orders: usedSeriesOrders.join(", ") })
-                                : t("noUsedSeriesOrders")}
-                    >
-                        <FormInput
-                            name="series_order"
-                            type="number"
-                            min={1}
-                            step={1}
-                            value={formData.series_order ?? ""}
-                            restrictToPositiveInteger
-                            hasError={showHasError("series_order") || Boolean(formData.series_order && usedSeriesOrders.includes(formData.series_order))}
-                            onBlur={() => handleBlur("series_order")}
-                            onChange={(event) => setFormData((previous) => ({ ...previous, series_order: event.target.value ? Number(event.target.value) : null }))}
-                        />
-                    </FormField>
-                </div>
-            )}
+                        {/* Row B: Post Type + Series + Order */}
+                        <div className={`grid gap-2.5 grid-cols-1 items-start ${formData.post_type === "series" ? "@[520px]:grid-cols-[auto_minmax(0,1fr)_6.25rem]" : ""}`}>
+                            <FormField label={t("fieldPostType")} required>
+                                <div className="inline-flex h-9 w-full @[520px]:w-auto items-center rounded-lg border border-(--border-color) bg-foreground/[0.04] p-0.5">
+                                    {(["standalone", "series"] as const).map((type) => (
+                                        <button
+                                            type="button"
+                                            key={type}
+                                            onClick={() => setFormData((previous) => ({
+                                                ...previous,
+                                                post_type: type,
+                                                series_id: type === "standalone" ? null : previous.series_id,
+                                                series_order: type === "standalone" ? null : previous.series_order,
+                                            }))}
+                                            className={`h-full flex-1 @[520px]:flex-none @[520px]:min-w-[5.25rem] rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer ${formData.post_type === type ? "bg-accent text-white shadow-xs" : "text-foreground/65 hover:text-foreground"}`}
+                                        >
+                                            {type === "standalone" ? t("typeStandalone") : t("typeSeries")}
+                                        </button>
+                                    ))}
+                                </div>
+                            </FormField>
 
-            <FormField label={t("fieldImage")} warning={validationWarnings.image_url}>
-                <div className="space-y-2">
-                    <FormInput
-                        name="image_url"
-                        value={formData.image_url}
-                        hasWarning={!!validationWarnings.image_url}
-                        placeholder={t("imagePlaceholder")}
-                        onChange={(e) => handlePostFormChange(e, setFormData)}
-                    />
-                    <div className="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setIsPickerOpen(true)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border border-(--border-color) bg-foreground/5 hover:bg-foreground/10 transition-colors cursor-pointer"
-                        >
-                            <FolderOpen size={14} />
-                            {t("pickFromBucket")}
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isUploading}
-                            onClick={() => fileInputRef.current?.click()}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border border-(--border-color) bg-foreground/5 hover:bg-foreground/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-                            {isUploading ? t("uploading") : t("upload")}
-                        </button>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handleFileChosen(f);
-                            }}
+                            {formData.post_type === "series" && (
+                                <>
+                                    <FormField label={t("fieldSeries")} required error={showError("series_id")}>
+                                        <SeriesSelector
+                                            series={series}
+                                            value={formData.series_id}
+                                            onCreate={() => onAddNewSeries?.()}
+                                            onChange={(selected) => {
+                                                setFormData((previous) => ({ ...previous, series_id: selected?.id ?? null, series_order: null }));
+                                                if (selected) loadSeriesOrders(selected.id, true);
+                                            }}
+                                        />
+                                    </FormField>
+                                    <FormField
+                                        label={t("fieldSeriesOrder")}
+                                        required
+                                        error={showError("series_order") || (formData.series_order && usedSeriesOrders.includes(formData.series_order) ? t("seriesOrderInUse") : undefined)}
+                                        helperText={isLoadingSeriesOrders
+                                            ? t("loadingSeriesOrders")
+                                            : usedSeriesOrders.length > 0
+                                                ? t("usedSeriesOrders", { orders: usedSeriesOrders.join(", ") })
+                                                : t("noUsedSeriesOrders")}
+                                    >
+                                        <FormInput
+                                            name="series_order"
+                                            type="number"
+                                            min={1}
+                                            step={1}
+                                            value={formData.series_order ?? ""}
+                                            restrictToPositiveInteger
+                                            className="tabular-nums"
+                                            hasError={showHasError("series_order") || Boolean(formData.series_order && usedSeriesOrders.includes(formData.series_order))}
+                                            onBlur={() => handleBlur("series_order")}
+                                            onChange={(event) => setFormData((previous) => ({ ...previous, series_order: event.target.value ? Number(event.target.value) : null }))}
+                                        />
+                                    </FormField>
+                                </>
+                            )}
+                        </div>
+
+                        {/* Row C: Cover Image */}
+                        <FormField label={t("fieldImage")} warning={validationWarnings.image_url}>
+                            <div className="flex flex-col @[460px]:flex-row items-stretch @[460px]:items-center gap-2">
+                                <div className="relative flex-1 min-w-0">
+                                    <FormInput
+                                        name="image_url"
+                                        value={formData.image_url}
+                                        hasWarning={!!validationWarnings.image_url}
+                                        placeholder={t("imagePlaceholder")}
+                                        className={formData.image_url ? "pr-8" : ""}
+                                        onChange={(e) => handlePostFormChange(e, setFormData)}
+                                    />
+                                    {formData.image_url && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setImageUrl("")}
+                                            aria-label={t("clearImage")}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/45 hover:text-foreground cursor-pointer"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsPickerOpen(true)}
+                                        className="flex h-9 flex-1 @[460px]:flex-none items-center justify-center gap-1.5 px-2.5 text-xs font-medium rounded-lg border border-(--border-color) bg-background hover:bg-foreground/5 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                        <FolderOpen size={13} />
+                                        {t("pickFromBucket")}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={isUploading}
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="flex h-9 flex-1 @[460px]:flex-none items-center justify-center gap-1.5 px-2.5 text-xs font-medium rounded-lg border border-(--border-color) bg-background hover:bg-foreground/5 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isUploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                                        {isUploading ? t("uploading") : t("upload")}
+                                    </button>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            const f = e.target.files?.[0];
+                                            if (f) handleFileChosen(f);
+                                        }}
+                                    />
+                                </div>
+                            </div>
+                            {uploadError && (
+                                <p className="mt-1 text-xs text-red-500">{uploadError}</p>
+                            )}
+                        </FormField>
+
+                        {/* Row D: Tags */}
+                        <TagSelector
+                            tags={tags}
+                            selectedTags={selectedTagIds}
+                            maxTags={5}
+                            onToggle={onToggleTag}
+                            onAddNew={onAddNewTag}
                         />
                     </div>
-                    {uploadError && (
-                        <p className="text-xs text-red-500">{uploadError}</p>
-                    )}
-                </div>
-            </FormField>
+                )}
+            </div>
 
             {isPickerOpen && (
                 <MediaPickerModal
@@ -347,15 +448,8 @@ export function PostFormBody({
                 />
             )}
 
-            <TagSelector
-                tags={tags}
-                selectedTags={selectedTagIds}
-                maxTags={5}
-                onToggle={onToggleTag}
-                onAddNew={onAddNewTag}
-            />
-
-            <div className={isContentExpanded ? "absolute inset-0 z-20 flex flex-col bg-background p-5" : ""}>
+            {/* Block 3: MDX Content & Publish Status */}
+            <div className={isContentExpanded ? "absolute inset-0 z-20 flex flex-col bg-background p-4" : ""}>
                 <FormField
                     label={t("fieldContent")}
                     required
@@ -381,11 +475,11 @@ export function PostFormBody({
                     <FormTextarea
                         name="content"
                         value={formData.content}
-                        rows={isContentExpanded ? undefined : 22}
+                        rows={isContentExpanded ? undefined : 18}
                         hasError={showHasError("content")}
                         hasWarning={!!validationWarnings.content}
                         className={`font-mono text-xs sm:text-sm leading-relaxed ${
-                            isContentExpanded ? "flex-1 min-h-0 resize-none" : "min-h-[420px] resize-y"
+                            isContentExpanded ? "flex-1 min-h-0 resize-none" : "min-h-[380px] resize-y"
                         }`}
                         onBlur={() => handleBlur("content")}
                         onChange={(e) => handlePostFormChange(e, setFormData)}
@@ -394,7 +488,7 @@ export function PostFormBody({
             </div>
 
             {mode === "create" ? (
-                <label className="flex items-start gap-2.5 rounded-lg border border-(--border-color)/70 bg-foreground/[0.02] p-3 text-sm text-foreground/80 cursor-pointer">
+                <label className="flex items-start gap-2.5 rounded-xl border border-(--border-color)/70 bg-foreground/[0.02] px-3 py-2.5 text-sm text-foreground/80 cursor-pointer">
                     <input
                         type="checkbox"
                         name="published"
@@ -408,7 +502,7 @@ export function PostFormBody({
                     </div>
                 </label>
             ) : !initialPublished ? (
-                <div className="flex items-start gap-2.5 rounded-lg border border-yellow-500/30 bg-yellow-500/8 p-3 text-xs text-foreground/80">
+                <div className="flex items-start gap-2.5 rounded-xl border border-yellow-500/30 bg-yellow-500/8 px-3 py-2.5 text-xs text-foreground/80">
                     <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-yellow-500" aria-hidden="true" />
                     <div className="min-w-0">
                         <p className="font-semibold text-yellow-600 dark:text-yellow-400">
@@ -420,7 +514,7 @@ export function PostFormBody({
                     </div>
                 </div>
             ) : (
-                <label className="flex items-start gap-2.5 rounded-lg border border-(--border-color)/70 bg-foreground/[0.02] p-3 text-sm text-foreground/80 cursor-pointer">
+                <label className="flex items-start gap-2.5 rounded-xl border border-(--border-color)/70 bg-foreground/[0.02] px-3 py-2.5 text-sm text-foreground/80 cursor-pointer">
                     <input
                         type="checkbox"
                         name="published"

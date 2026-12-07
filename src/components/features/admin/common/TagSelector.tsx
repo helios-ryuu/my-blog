@@ -31,36 +31,39 @@ export function TagSelector({
 
     return (
         <div>
-            <div className="flex items-center justify-between mb-1">
-                <span className="block text-sm font-medium text-foreground/70">
-                    {t("fieldTags")} <span className="text-foreground/40">({t("tagLimit", { count: maxTags })})</span>
+            <div className="flex items-center justify-between gap-2 mb-1 min-h-[1.125rem]">
+                <span className="block text-xs font-medium text-foreground/75">
+                    {t("fieldTags")}{" "}
+                    <span className="font-normal text-foreground/45 text-[11px] tabular-nums">
+                        ({selectedTags.length}/{maxTags})
+                    </span>
                 </span>
                 {onAddNew && (
                     <button
                         type="button"
                         onClick={onAddNew}
-                        className="flex items-center gap-1 text-sm text-accent hover:text-accent/80 transition-colors cursor-pointer"
+                        className="flex items-center gap-1 text-xs font-medium text-accent hover:text-accent/80 transition-colors cursor-pointer"
                     >
-                        <Plus size={14} />
+                        <Plus size={13} />
                         {t("addNewTag")}
                     </button>
                 )}
             </div>
 
             {tags.length > 6 && (
-                <div className="relative mb-2">
-                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-foreground/40" />
+                <div className="relative mb-1.5">
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-foreground/40" />
                     <input
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder={t("searchTags")}
-                        className="w-full pl-8 pr-3 py-1.5 text-sm rounded-md border border-(--border-color) bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                        className="h-8 w-full pl-7 pr-2.5 text-xs rounded-lg border border-(--border-color) bg-background focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/40"
                     />
                 </div>
             )}
 
-            <div className="flex flex-wrap gap-2 p-3 rounded-md border border-(--border-color) bg-foreground/5 min-h-[60px]">
+            <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg border border-(--border-color) bg-foreground/[0.025] min-h-[38px]">
                 {filtered.map((tag) => {
                     const isSelected = selectedTags.includes(tag.id);
                     const isDisabled = !isSelected && selectedTags.length >= maxTags;
@@ -71,20 +74,20 @@ export function TagSelector({
                             aria-pressed={isSelected}
                             onClick={() => onToggle(tag.id)}
                             disabled={isDisabled}
-                            className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm transition-colors ${isSelected
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium transition-colors ${isSelected
                                 ? "bg-accent text-white cursor-pointer"
                                 : isDisabled
                                     ? "bg-foreground/10 text-foreground/30 cursor-not-allowed"
-                                    : "bg-foreground/10 text-foreground/70 hover:bg-foreground/20 cursor-pointer"
+                                    : "bg-foreground/10 text-foreground/75 hover:bg-foreground/20 cursor-pointer"
                                 }`}
                         >
-                            {isSelected && <Check size={14} />}
+                            {isSelected && <Check size={12} />}
                             {tag.name}
                         </button>
                     );
                 })}
                 {filtered.length === 0 && (
-                    <span className="text-foreground/40 text-sm">
+                    <span className="text-foreground/40 text-xs">
                         {tags.length === 0 ? t("noTagsAvailable") : t("noTagsMatch")}
                     </span>
                 )}

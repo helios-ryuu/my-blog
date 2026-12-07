@@ -66,7 +66,11 @@ export default function SeriesForm({ series, onSuccess, onClose }: SeriesFormPro
                     <FormField label={t("fieldSlug")} required hint={t("slugFieldHint")}>
                         <FormInput name="slug" value={slug} maxLength={100} onChange={(event) => setSlug(event.target.value)} />
                     </FormField>
-                    <FormField label={t("fieldDescription")} hint={t("seriesDescriptionHint")}>
+                    <FormField
+                        label={t("fieldDescription")}
+                        hint={t("seriesDescriptionHint")}
+                        charCount={{ current: description.length, max: 500 }}
+                    >
                         <FormTextarea name="description" value={description} rows={3} maxLength={500} onChange={(event) => setDescription(event.target.value)} />
                     </FormField>
                     {error && <FormMessage type="error" message={error} />}
