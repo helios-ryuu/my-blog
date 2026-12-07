@@ -83,7 +83,7 @@ const GRAPH_PHYSICS = {
      * - Giảm -> các node đứng sát hơn; nếu nhỏ hơn chiều rộng nhãn dễ khiến tiêu đề bài viết chồng chéo.
      * - Khuyến nghị: 45 – 100.
      */
-    collisionPadding: 70,
+    collisionPadding: 136,
 
     /**
      * Độ cứng lực tách mềm khi hai node vi phạm vùng đệm `minDist` (thang 0..1).
@@ -103,17 +103,17 @@ const GRAPH_PHYSICS = {
          * Cạnh Article / Category -> Post: đặt dài hơn Series và Tag để nhóm bài cùng chủ đề dàn rộng,
          * giúp node Category đóng vai trò "mỏ neo" thoáng bên ngoài cụm tag. (Khuyến nghị: 180 – 300)
          */
-        category: 240,
+        category: 300,
         /**
          * Cạnh Series -> Post: độ dài trung bình để gom các bài trong cùng chuỗi bài gần nhau theo tuyến tính.
          * (Khuyến nghị: 130 – 210)
          */
-        series: 165,
+        series: 220,
         /**
          * Cạnh Tag -> Post: ngắn hơn Category để các bài có chung tag co cụm chặt, dễ nhận diện mối liên hệ trực tiếp.
          * (Khuyến nghị: 100 – 180)
          */
-        tag: 150,
+        tag: 195,
     },
 
     /**
@@ -139,7 +139,7 @@ const GRAPH_PHYSICS = {
      * - Giảm (tiến về 0.002) -> đồ thị tỏa tự nhiên, ít bị bó vào giữa nhưng cụm cô lập có thể dạt xa tâm.
      * - Khuyến nghị: 0.003 – 0.012.
      */
-    centerGravity: 0.005,
+    centerGravity: 0.0028,
 
     /**
      * Hệ số giữ vận tốc (ma sát) quy đổi cho mỗi frame 60fps (0..1, nhân lũy thừa theo `stepScale`).
