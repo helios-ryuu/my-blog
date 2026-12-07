@@ -35,10 +35,11 @@ const hexToRgb = (hex: string): [number, number, number] => {
     return [parseInt(result[1], 16) / 255, parseInt(result[2], 16) / 255, parseInt(result[3], 16) / 255];
 };
 
-const detailToSteps = (detail: GradientWavesDetail): number => {
-    if (detail === "low") return 40.0;
-    if (detail === "high") return 110.0;
-    return 70.0;
+const detailToSteps = (detail: GradientWavesDetail, isMobile: boolean): number => {
+    if (isMobile) return 24.0;
+    if (detail === "low") return 32.0;
+    if (detail === "high") return 72.0;
+    return 44.0;
 };
 
 const vertex = `#version 300 es
@@ -185,10 +186,18 @@ export default function GradientWaves({
 }: GradientWavesProps) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const enableMouseRef = useRef<boolean>(mouseInteraction);
+    const isMobileRef = useRef<boolean>(false);
 
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
+
+        const isMobile =
+            window.innerWidth < 768
+            || window.matchMedia("(pointer: coarse)").matches;
+        const isReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        isMobileRef.current = isMobile;
+        enableMouseRef.current = mouseInteraction && !isMobile;
 
         let renderer: InstanceType<typeof Renderer> | null = null;
         try {
@@ -197,7 +206,7 @@ export default function GradientWaves({
                 alpha: true,
                 premultipliedAlpha: true,
                 antialias: false,
-                dpr: Math.min(window.devicePixelRatio || 1, 2),
+                dpr: isMobile ? 0.65 : Math.min(window.devicePixelRatio || 1, 1.0),
             });
         } catch {
             return;
@@ -228,14 +237,14 @@ export default function GradientWaves({
                 uZoom: { value: zoom },
                 uHeight: { value: height },
                 uFogDepth: { value: fogDepth },
-                uSteps: { value: detailToSteps(detail) },
+                uSteps: { value: detailToSteps(detail, isMobile) },
                 uBrightness: { value: brightness },
                 uOpacity: { value: opacity },
-                uGrain: { value: grain ? 1.0 : 0.0 },
+                uGrain: { value: grain && !isMobile ? 1.0 : 0.0 },
                 uGrainIntensity: { value: grainIntensity },
                 uMouse: { value: new Float32Array([0.5, 0.5]) },
                 uParallax: { value: parallaxStrength },
-                uEnableMouse: { value: mouseInteraction },
+                uEnableMouse: { value: mouseInteraction && !isMobile },
                 uHorizonColor: { value: new Float32Array(hexToRgb(horizonColor)) },
                 uWaveColor: { value: new Float32Array(hexToRgb(waveColor)) },
                 uCrestColor: { value: new Float32Array(hexToRgb(crestColor)) },
@@ -245,11 +254,13 @@ export default function GradientWaves({
         const mesh = new Mesh(gl, { geometry, program });
         ctxMap.set(container, { renderer, program, mesh });
 
+        let cachedRect = { left: 0, top: 0, width: 1, height: 1 };
         const setSize = () => {
             if (!container || !renderer) return;
             const rect = container.getBoundingClientRect();
             const w = Math.max(1, Math.floor(rect.width));
             const h = Math.max(1, Math.floor(rect.height));
+            cachedRect = { left: rect.left, top: rect.top, width: w, height: h };
             renderer.setSize(w, h);
             const res = (program.uniforms.iResolution as { value: Float32Array }).value;
             res[0] = gl.drawingBufferWidth;
@@ -265,33 +276,40 @@ export default function GradientWaves({
         const targetMouse: [number, number] = [0.5, 0.5];
 
         const onPointerMove = (e: MouseEvent) => {
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-                targetMouse[0] = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                targetMouse[1] = Math.max(0, Math.min(1, 1.0 - (e.clientY - rect.top) / rect.height));
-            }
+            if (!enableMouseRef.current || cachedRect.width <= 0 || cachedRect.height <= 0) return;
+            targetMouse[0] = Math.max(0, Math.min(1, (e.clientX - cachedRect.left) / cachedRect.width));
+            targetMouse[1] = Math.max(0, Math.min(1, 1.0 - (e.clientY - cachedRect.top) / cachedRect.height));
         };
-        window.addEventListener("pointermove", onPointerMove, { passive: true });
+        if (!isMobile) {
+            window.addEventListener("pointermove", onPointerMove, { passive: true });
+        }
 
         let raf = 0;
         let isPageVisible = !document.hidden;
         const t0 = performance.now();
+        let lastRenderTs = 0;
+        const minFrameIntervalMs = isMobile ? 55 : 33;
 
         const loop = (t: number) => {
-            (program.uniforms.iTime as { value: number }).value = (t - t0) * 0.001;
-            const tx = enableMouseRef.current ? targetMouse[0] : 0.5;
-            const ty = enableMouseRef.current ? targetMouse[1] : 0.5;
-            currentMouse[0] += 0.05 * (tx - currentMouse[0]);
-            currentMouse[1] += 0.05 * (ty - currentMouse[1]);
-            const m = (program.uniforms.uMouse as { value: Float32Array }).value;
-            m[0] = currentMouse[0];
-            m[1] = currentMouse[1];
-            renderer?.render({ scene: mesh });
+            if (isReducedMotion) return;
+            if (lastRenderTs === 0 || t - lastRenderTs >= minFrameIntervalMs) {
+                lastRenderTs = t;
+                (program.uniforms.iTime as { value: number }).value = (t - t0) * 0.001;
+                const tx = enableMouseRef.current ? targetMouse[0] : 0.5;
+                const ty = enableMouseRef.current ? targetMouse[1] : 0.5;
+                currentMouse[0] += 0.08 * (tx - currentMouse[0]);
+                currentMouse[1] += 0.08 * (ty - currentMouse[1]);
+                const m = (program.uniforms.uMouse as { value: Float32Array }).value;
+                m[0] = currentMouse[0];
+                m[1] = currentMouse[1];
+                renderer?.render({ scene: mesh });
+            }
             raf = requestAnimationFrame(loop);
         };
 
         const tryStart = () => {
-            if (isPageVisible && raf === 0) {
+            if (!isReducedMotion && isPageVisible && raf === 0) {
+                lastRenderTs = 0;
                 raf = requestAnimationFrame(loop);
             }
         };
@@ -315,7 +333,9 @@ export default function GradientWaves({
             tryStop();
             ro.disconnect();
             document.removeEventListener("visibilitychange", onVisibility);
-            window.removeEventListener("pointermove", onPointerMove);
+            if (!isMobile) {
+                window.removeEventListener("pointermove", onPointerMove);
+            }
             ctxMap.delete(container);
             try {
                 container.removeChild(canvas);
@@ -330,10 +350,11 @@ export default function GradientWaves({
         if (!container) return;
         const ctx = ctxMap.get(container);
         if (!ctx) return;
-        const { program } = ctx;
+        const { renderer, program, mesh } = ctx;
         const u = program.uniforms as Record<string, { value: unknown }>;
+        const isMobile = isMobileRef.current;
 
-        enableMouseRef.current = mouseInteraction;
+        enableMouseRef.current = mouseInteraction && !isMobile;
 
         if (u.uSpeed) u.uSpeed.value = speed;
         if (u.uAmplitude) u.uAmplitude.value = amplitude;
@@ -345,13 +366,13 @@ export default function GradientWaves({
         if (u.uZoom) u.uZoom.value = zoom;
         if (u.uHeight) u.uHeight.value = height;
         if (u.uFogDepth) u.uFogDepth.value = fogDepth;
-        if (u.uSteps) u.uSteps.value = detailToSteps(detail);
+        if (u.uSteps) u.uSteps.value = detailToSteps(detail, isMobile);
         if (u.uBrightness) u.uBrightness.value = brightness;
         if (u.uOpacity) u.uOpacity.value = opacity;
-        if (u.uGrain) u.uGrain.value = grain ? 1.0 : 0.0;
+        if (u.uGrain) u.uGrain.value = grain && !isMobile ? 1.0 : 0.0;
         if (u.uGrainIntensity) u.uGrainIntensity.value = grainIntensity;
         if (u.uParallax) u.uParallax.value = parallaxStrength;
-        if (u.uEnableMouse) u.uEnableMouse.value = mouseInteraction;
+        if (u.uEnableMouse) u.uEnableMouse.value = mouseInteraction && !isMobile;
 
         if (u.uHorizonColor?.value) {
             const hc = u.uHorizonColor.value as Float32Array;
@@ -368,6 +389,7 @@ export default function GradientWaves({
             const cr = hexToRgb(crestColor);
             cc[0] = cr[0]; cc[1] = cr[1]; cc[2] = cr[2];
         }
+        renderer.render({ scene: mesh });
     }, [
         horizonColor,
         waveColor,

@@ -181,16 +181,18 @@ export function OverlayEffectCardItem({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                    <LayerIndexControl
-                        savedZ={zIndex}
-                        draftValue={zDraft}
-                        disabled={isUpdating || isSavingZ}
-                        isSaving={isSavingZ}
-                        onDraftChange={onDraftZChange}
-                        onSave={onSaveZ}
-                        onRevert={onRevertZ}
-                        labels={layerLabels}
-                    />
+                    <div className="hidden sm:flex">
+                        <LayerIndexControl
+                            savedZ={zIndex}
+                            draftValue={zDraft}
+                            disabled={isUpdating || isSavingZ}
+                            isSaving={isSavingZ}
+                            onDraftChange={onDraftZChange}
+                            onSave={onSaveZ}
+                            onRevert={onRevertZ}
+                            labels={layerLabels}
+                        />
+                    </div>
                     <ToggleSwitch
                         checked={item.enabled}
                         disabled={isUpdating}
@@ -200,34 +202,51 @@ export function OverlayEffectCardItem({
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-(--border-color)/60">
-                <Button variant="utility" size="xs" icon={<Eye size={12} />} onClick={onPreview}>
-                    {t("overlayEffectsPreview")}
-                </Button>
-                <Button variant="secondary" size="xs" icon={<Code2 size={12} />} onClick={onEdit}>
-                    {t("overlayEffectsEdit")}
-                </Button>
-                <Button
-                    variant="cancel"
-                    size="xs"
-                    aria-label={t("overlayEffectsDownloadYaml")}
-                    title={t("overlayEffectsDownloadYaml")}
-                    onClick={onDownload}
-                    className="px-2"
-                >
-                    <Download size={13} />
-                </Button>
-                <Button
-                    variant="cancel"
-                    size="xs"
-                    icon={<Trash2 size={12} />}
-                    disabled={isUpdating}
-                    className="ml-auto hover:border-red-500/60 hover:text-red-500"
-                    aria-label={t("overlayEffectsDelete")}
-                    onClick={onDelete}
-                >
-                    {t("overlayEffectsDelete")}
-                </Button>
+            <div className="pt-2 border-t border-(--border-color)/60 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <Button variant="utility" size="xs" icon={<Eye size={12} />} onClick={onPreview}>
+                        {t("overlayEffectsPreview")}
+                    </Button>
+                    <Button variant="secondary" size="xs" icon={<Code2 size={12} />} onClick={onEdit}>
+                        {t("overlayEffectsEdit")}
+                    </Button>
+                    <Button
+                        variant="cancel"
+                        size="xs"
+                        aria-label={t("overlayEffectsDownloadYaml")}
+                        title={t("overlayEffectsDownloadYaml")}
+                        onClick={onDownload}
+                        className="px-2"
+                    >
+                        <Download size={13} />
+                    </Button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 sm:ml-auto">
+                    <div className="flex sm:hidden">
+                        <LayerIndexControl
+                            savedZ={zIndex}
+                            draftValue={zDraft}
+                            disabled={isUpdating || isSavingZ}
+                            isSaving={isSavingZ}
+                            onDraftChange={onDraftZChange}
+                            onSave={onSaveZ}
+                            onRevert={onRevertZ}
+                            labels={layerLabels}
+                        />
+                    </div>
+                    <Button
+                        variant="cancel"
+                        size="xs"
+                        icon={<Trash2 size={12} />}
+                        disabled={isUpdating}
+                        className="ml-auto sm:ml-0 hover:border-red-500/60 hover:text-red-500"
+                        aria-label={t("overlayEffectsDelete")}
+                        onClick={onDelete}
+                    >
+                        {t("overlayEffectsDelete")}
+                    </Button>
+                </div>
             </div>
         </div>
     );
@@ -253,8 +272,8 @@ export function OverlayEffectCompactItem({
     const zIndex = item.manifest.spec.zIndex;
 
     return (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--border-color)/80 bg-background/60 px-3 py-2">
-            <div className="min-w-0 flex-1 flex items-center gap-1.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-(--border-color)/80 bg-background/60 px-3 py-2">
+            <div className="min-w-0 w-full sm:w-auto sm:flex-1 flex items-center gap-1.5">
                 <span className="text-xs font-semibold text-foreground truncate">
                     {name}
                 </span>
@@ -263,7 +282,7 @@ export function OverlayEffectCompactItem({
                 </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
                 <LayerIndexControl
                     savedZ={zIndex}
                     draftValue={zDraft}
@@ -274,49 +293,51 @@ export function OverlayEffectCompactItem({
                     onRevert={onRevertZ}
                     labels={layerLabels}
                 />
-                <button
-                    type="button"
-                    aria-label={t("overlayEffectsPreview")}
-                    title={t("overlayEffectsPreview")}
-                    onClick={onPreview}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 cursor-pointer transition-colors"
-                >
-                    <Eye size={12} />
-                </button>
-                <button
-                    type="button"
-                    aria-label={t("overlayEffectsEdit")}
-                    title={t("overlayEffectsEdit")}
-                    onClick={onEdit}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-accent/50 bg-accent/15 text-foreground hover:bg-accent/25 cursor-pointer transition-colors"
-                >
-                    <Code2 size={12} />
-                </button>
-                <button
-                    type="button"
-                    aria-label={t("overlayEffectsDownloadYaml")}
-                    title={t("overlayEffectsDownloadYaml")}
-                    onClick={onDownload}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-(--border-color) bg-foreground/5 text-foreground/75 hover:bg-foreground/10 cursor-pointer transition-colors"
-                >
-                    <Download size={12} />
-                </button>
-                <button
-                    type="button"
-                    aria-label={t("overlayEffectsDelete")}
-                    title={t("overlayEffectsDelete")}
-                    disabled={isUpdating}
-                    onClick={onDelete}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-(--border-color) bg-foreground/5 text-foreground/70 hover:border-red-500/60 hover:text-red-500 cursor-pointer transition-colors disabled:opacity-40"
-                >
-                    <Trash2 size={12} />
-                </button>
-                <ToggleSwitch
-                    checked={item.enabled}
-                    disabled={isUpdating}
-                    onChange={onToggle}
-                    label={name}
-                />
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        aria-label={t("overlayEffectsPreview")}
+                        title={t("overlayEffectsPreview")}
+                        onClick={onPreview}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20 cursor-pointer transition-colors"
+                    >
+                        <Eye size={12} />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={t("overlayEffectsEdit")}
+                        title={t("overlayEffectsEdit")}
+                        onClick={onEdit}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-accent/50 bg-accent/15 text-foreground hover:bg-accent/25 cursor-pointer transition-colors"
+                    >
+                        <Code2 size={12} />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={t("overlayEffectsDownloadYaml")}
+                        title={t("overlayEffectsDownloadYaml")}
+                        onClick={onDownload}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-(--border-color) bg-foreground/5 text-foreground/75 hover:bg-foreground/10 cursor-pointer transition-colors"
+                    >
+                        <Download size={12} />
+                    </button>
+                    <button
+                        type="button"
+                        aria-label={t("overlayEffectsDelete")}
+                        title={t("overlayEffectsDelete")}
+                        disabled={isUpdating}
+                        onClick={onDelete}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded border border-(--border-color) bg-foreground/5 text-foreground/70 hover:border-red-500/60 hover:text-red-500 cursor-pointer transition-colors disabled:opacity-40"
+                    >
+                        <Trash2 size={12} />
+                    </button>
+                    <ToggleSwitch
+                        checked={item.enabled}
+                        disabled={isUpdating}
+                        onChange={onToggle}
+                        label={name}
+                    />
+                </div>
             </div>
         </div>
     );

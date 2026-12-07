@@ -274,8 +274,8 @@ export default function DocsPage({ sections }: DocsPageProps) {
                     <header className="mb-8 pb-6 border-b border-(--border-color)">
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-accent">
-                                    Docs · /{activeSection.slug}
+                                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-accent truncate">
+                                    {t("badgeLabel")} · /{activeSection.slug}
                                 </span>
                                 {activeSection.updatedAt && (
                                     <span className="inline-flex items-center gap-1 text-xs text-foreground/50">

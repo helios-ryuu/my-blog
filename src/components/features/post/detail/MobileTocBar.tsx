@@ -73,7 +73,7 @@ export default function MobileTocBar({ title, headings: precomputedHeadings, con
     }, [isOpen]);
 
     return (
-        <div className="relative z-40 border-b border-(--border-color)">
+        <div className="relative z-40 border-b border-(--border-color) bg-background">
             {/* Bar */}
             <div className="flex h-10 items-center md:px-2 px-3 gap-2">
                 {/* TOC Button - Mobile only when headings exist */}
@@ -91,7 +91,7 @@ export default function MobileTocBar({ title, headings: precomputedHeadings, con
                 )}
 
                 {/* Breadcrumb - All screens */}
-                <div className="flex items-center gap-1.5 text-sm md:text-xs overflow-hidden leading-none text-foreground/50">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm md:text-xs overflow-hidden leading-none text-foreground/50">
                     <Link
                         href="/post"
                         className="flex items-center justify-center rounded-sm w-7 h-7 hover:bg-foreground/10 hover:text-foreground transition-colors shrink-0"

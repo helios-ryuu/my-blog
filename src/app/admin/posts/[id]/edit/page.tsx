@@ -84,6 +84,8 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
             mode="edit"
             postId={resolvedId}
             onShowToast={showToast}
+            existingTitles={cachedPosts.filter((p) => p.id !== resolvedId).map((p) => p.title)}
+            existingSlugs={cachedPosts.filter((p) => p.id !== resolvedId).map((p) => p.slug)}
             onSuccess={() => {
                 void refreshAdminData();
                 startNavigationLoading("/admin");

@@ -24,7 +24,7 @@ export default function MobileSearchBar() {
     const isPostListPage = pathname === "/post" || pathname === "/post/";
 
     return (
-        <div className="lg:hidden relative z-40 border-b border-(--border-color)">
+        <div className="lg:hidden relative z-40 border-b border-(--border-color) bg-background">
             <div className="mx-auto flex w-full max-w-xl items-center justify-center gap-3 px-4 py-2">
                 {isPostListPage && (
                     <button

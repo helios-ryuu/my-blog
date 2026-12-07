@@ -64,7 +64,7 @@ export default function PostShareActions({ post }: PostShareActionsProps) {
                 {t("shareThisPost")}
             </button>
 
-            {user && (
+            {user?.role === "admin" && (
                 <Link
                     href={editHref}
                     onClick={() => startNavigationLoading(editHref)}

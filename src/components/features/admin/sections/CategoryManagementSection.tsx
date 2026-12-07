@@ -87,8 +87,8 @@ export default function CategoryManagementSection({
             {/* Header with Title & Action buttons */}
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <div className="flex items-center gap-2">
-                        <FolderTree className="h-4 w-4 text-accent" />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <FolderTree className="h-4 w-4 text-accent shrink-0" />
                         <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground">
                             {t("categoriesTitle")}
                         </h3>
@@ -137,12 +137,12 @@ export default function CategoryManagementSection({
                             key={category.id}
                             type="button"
                             onClick={() => openAdvancedWithQuery(category.name)}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-(--border-color) bg-background px-2.5 py-1 text-xs text-foreground/80 hover:border-accent hover:bg-accent/10 hover:text-foreground transition-all cursor-pointer group shadow-2xs"
+                            className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-(--border-color) bg-background px-2.5 py-1 text-xs text-foreground/80 hover:border-accent hover:bg-accent/10 hover:text-foreground transition-all cursor-pointer group shadow-2xs"
                             title={`${category.name}${category.description ? ` · ${category.description}` : ""}`}
                         >
-                            {category.icon && <span className="text-xs leading-none">{category.icon}</span>}
-                            <span className="font-medium">{category.name}</span>
-                            <span className="rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-foreground/55 group-hover:bg-accent/20 group-hover:text-accent">
+                            {category.icon && <span className="shrink-0 text-xs leading-none">{category.icon}</span>}
+                            <span className="truncate font-medium">{category.name}</span>
+                            <span className="shrink-0 rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-foreground/55 group-hover:bg-accent/20 group-hover:text-accent">
                                 {category.post_count}
                             </span>
                         </button>
@@ -165,13 +165,13 @@ export default function CategoryManagementSection({
                         className="flex max-h-[min(680px,calc(100dvh-24px))] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-(--border-color) bg-background shadow-2xl"
                     >
                         {/* Modal Header */}
-                        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-(--border-color) px-4 py-3">
-                            <div className="flex items-center gap-2.5">
-                                <div className="p-1.5 rounded-md bg-accent/15 text-accent">
+                        <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-(--border-color) px-4 py-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                <div className="p-1.5 rounded-md bg-accent/15 text-accent shrink-0">
                                     <FolderTree size={18} />
                                 </div>
-                                <div>
-                                    <h2 id="category-picker-title" className="text-base font-semibold text-foreground">
+                                <div className="min-w-0">
+                                    <h2 id="category-picker-title" className="text-base font-semibold text-foreground truncate">
                                         {t("categoryPickerTitle")}
                                     </h2>
                                     <p className="mt-0.5 text-xs text-foreground/55">
@@ -179,7 +179,7 @@ export default function CategoryManagementSection({
                                     </p>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 shrink-0 ml-auto">
                                 <Button
                                     variant="primary"
                                     size="sm"
@@ -232,10 +232,10 @@ export default function CategoryManagementSection({
                                     {pageCategories.map((category) => (
                                         <div
                                             key={category.id}
-                                            className="flex items-center justify-between gap-4 p-4 transition-colors hover:bg-accent/5"
+                                            className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 transition-colors hover:bg-accent/5"
                                         >
                                             <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-2">
                                                     {category.icon && (
                                                         <span className="text-lg leading-none" aria-hidden="true">
                                                             {category.icon}
@@ -244,7 +244,7 @@ export default function CategoryManagementSection({
                                                     <h3 className="truncate text-sm font-semibold text-foreground">
                                                         {category.name}
                                                     </h3>
-                                                    <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent">
+                                                    <span className="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-medium text-accent">
                                                         {t("categoryPostCount", { count: category.post_count })}
                                                     </span>
                                                 </div>

@@ -2,23 +2,16 @@
 
 /* eslint-disable @next/next/no-img-element */
 import React, { useEffect, useRef, useCallback, useMemo } from "react";
+import Image from "next/image";
 
 const DEFAULT_INNER_GRADIENT = "linear-gradient(145deg,#60496e8c 0%,#71C4FF44 100%)";
 
 const ANIMATION_CONFIG = {
-  INITIAL_DURATION: 1200,
-  INITIAL_X_OFFSET: 70,
-  INITIAL_Y_OFFSET: 60,
   DEVICE_BETA_OFFSET: 20,
-  ENTER_TRANSITION_MS: 180,
 } as const;
 
 const clamp = (v: number, min = 0, max = 100): number => Math.min(Math.max(v, min), max);
 const round = (v: number, precision = 3): number => parseFloat(v.toFixed(precision));
-const adjust = (v: number, fMin: number, fMax: number, tMin: number, tMax: number): number =>
-  round(tMin + ((tMax - tMin) * (v - fMin)) / (fMax - fMin));
-
-const KEYFRAMES_ID = "pc-keyframes";
 
 interface ProfileCardProps {
   avatarUrl?: string;
@@ -44,17 +37,15 @@ interface ProfileCardProps {
 
 interface TiltEngine {
   setImmediate: (x: number, y: number) => void;
+  setCenterIfIdle: () => void;
   setTarget: (x: number, y: number) => void;
   toCenter: () => void;
-  beginInitial: (durationMs: number) => void;
   getCurrent: () => { x: number; y: number; tx: number; ty: number };
   cancel: () => void;
 }
 
 const ProfileCardComponent: React.FC<ProfileCardProps> = ({
   avatarUrl = "/assets/profile/avatar.png",
-  iconUrl,
-  grainUrl,
   innerGradient,
   behindGlowEnabled = true,
   behindGlowColor,
@@ -74,22 +65,28 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
+  const isHoveredRef = useRef(false);
+  const scrollPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const rectRef = useRef<{ left: number; top: number; width: number; height: number }>({
+    left: 0,
+    top: 0,
+    width: 360,
+    height: 500,
+  });
 
-  const enterTimerRef = useRef<number | null>(null);
-  const leaveRafRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (typeof document !== "undefined" && !document.getElementById(KEYFRAMES_ID)) {
-      const style = document.createElement("style");
-      style.id = KEYFRAMES_ID;
-      style.textContent = `
-        @keyframes pc-holo-bg {
-          0% { background-position: 0 var(--background-y), 0 0, center; }
-          100% { background-position: 0 var(--background-y), 90% 90%, center; }
-        }
-      `;
-      document.head.appendChild(style);
-    }
+  const measureShell = useCallback((): { left: number; top: number; width: number; height: number } => {
+    const shell = shellRef.current;
+    if (!shell) return rectRef.current;
+    const r = shell.getBoundingClientRect();
+    const measured = {
+      left: r.left,
+      top: r.top,
+      width: Math.max(1, r.width),
+      height: Math.max(1, r.height),
+    };
+    rectRef.current = measured;
+    return measured;
   }, []);
 
   const tiltEngine = useMemo<TiltEngine | null>(() => {
@@ -104,17 +101,13 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
     let targetX = 0;
     let targetY = 0;
 
-    const DEFAULT_TAU = 0.14;
-    const INITIAL_TAU = 0.6;
-    let initialUntil = 0;
+    const DEFAULT_TAU = 0.12;
 
     const setVarsFromXY = (x: number, y: number): void => {
-      const shell = shellRef.current;
       const wrap = wrapRef.current;
-      if (!shell || !wrap) return;
+      if (!wrap) return;
 
-      const width = shell.clientWidth || 1;
-      const height = shell.clientHeight || 1;
+      const { width, height } = rectRef.current;
 
       const percentX = clamp((100 / width) * x);
       const percentY = clamp((100 / height) * y);
@@ -125,14 +118,11 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
       const properties: Record<string, string> = {
         "--pointer-x": `${percentX}%`,
         "--pointer-y": `${percentY}%`,
-        "--background-x": `${adjust(percentX, 0, 100, 35, 65)}%`,
-        "--background-y": `${adjust(percentY, 0, 100, 35, 65)}%`,
         "--pointer-from-center": `${clamp(Math.hypot(percentY - 50, percentX - 50) / 50, 0, 1)}`,
         "--pointer-from-top": `${percentY / 100}`,
         "--pointer-from-left": `${percentX / 100}`,
-        "--rotate-x": `${round(-(centerX / 5))}deg`,
-        "--rotate-y": `${round(centerY / 4)}deg`,
-        "--card-opacity": "1",
+        "--rotate-x": `${round(-(centerX / 7))}deg`,
+        "--rotate-y": `${round(centerY / 7)}deg`,
       };
 
       for (const [k, v] of Object.entries(properties)) wrap.style.setProperty(k, v);
@@ -144,8 +134,7 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
       const dt = (ts - lastTs) / 1000;
       lastTs = ts;
 
-      const tau = ts < initialUntil ? INITIAL_TAU : DEFAULT_TAU;
-      const k = 1 - Math.exp(-dt / tau);
+      const k = 1 - Math.exp(-dt / DEFAULT_TAU);
 
       currentX += (targetX - currentX) * k;
       currentY += (targetY - currentY) * k;
@@ -162,6 +151,16 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = null;
+        }
+        if (!isHoveredRef.current) {
+          const wrap = wrapRef.current;
+          if (wrap) {
+            wrap.style.setProperty("--rotate-x", "0deg");
+            wrap.style.setProperty("--rotate-y", "0deg");
+          }
+          if (tiltRef.current) {
+            tiltRef.current.style.transform = "none";
+          }
         }
       }
     };
@@ -183,17 +182,23 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
       setImmediate(x: number, y: number): void {
         currentX = x;
         currentY = y;
+        targetX = x;
+        targetY = y;
+        setVarsFromXY(currentX, currentY);
+      },
+      setCenterIfIdle(): void {
+        if (running) return;
+        const { width, height } = rectRef.current;
+        currentX = width / 2;
+        currentY = height / 2;
+        targetX = currentX;
+        targetY = currentY;
         setVarsFromXY(currentX, currentY);
       },
       setTarget,
       toCenter(): void {
-        const shell = shellRef.current;
-        if (!shell) return;
-        setTarget(shell.clientWidth / 2, shell.clientHeight / 2);
-      },
-      beginInitial(durationMs: number): void {
-        initialUntil = performance.now() + durationMs;
-        start();
+        const { width, height } = rectRef.current;
+        setTarget(width / 2, height / 2);
       },
       getCurrent(): { x: number; y: number; tx: number; ty: number } {
         return { x: currentX, y: currentY, tx: targetX, ty: targetY };
@@ -207,78 +212,79 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
     };
   }, [enableTilt]);
 
-  const getOffsets = (evt: PointerEvent, el: HTMLElement): { x: number; y: number } => {
-    const rect = el.getBoundingClientRect();
-    return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
-  };
+  const getOffsets = useCallback((evt: PointerEvent): { x: number; y: number } => {
+    const r = rectRef.current;
+    return { x: evt.clientX - r.left, y: evt.clientY - r.top };
+  }, []);
 
   const handlePointerMove = useCallback(
     (event: PointerEvent): void => {
-      const shell = shellRef.current;
-      if (!shell || !tiltEngine) return;
-      const { x, y } = getOffsets(event, shell);
+      if (!tiltEngine) return;
+      if (!enableMobileTilt && event.pointerType !== "mouse") return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (window.scrollY !== scrollPosRef.current.y || window.scrollX !== scrollPosRef.current.x) {
+        measureShell();
+        scrollPosRef.current = { x: window.scrollX, y: window.scrollY };
+      }
+      const { x, y } = getOffsets(event);
       tiltEngine.setTarget(x, y);
     },
-    [tiltEngine]
+    [enableMobileTilt, getOffsets, measureShell, tiltEngine]
   );
 
   const handlePointerEnter = useCallback(
     (event: PointerEvent): void => {
-      const shell = shellRef.current;
-      if (!shell || !tiltEngine) return;
+      if (!tiltEngine) return;
+      if (!enableMobileTilt && event.pointerType !== "mouse") return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-      shell.classList.add("active");
-      shell.classList.add("entering");
+      measureShell();
+      scrollPosRef.current = { x: window.scrollX, y: window.scrollY };
+      tiltEngine.setCenterIfIdle();
+      isHoveredRef.current = true;
       wrapRef.current?.style.setProperty("--card-opacity", "1");
-      if (enterTimerRef.current) window.clearTimeout(enterTimerRef.current);
-      enterTimerRef.current = window.setTimeout(() => {
-        shell.classList.remove("entering");
-      }, ANIMATION_CONFIG.ENTER_TRANSITION_MS);
+      if (tiltRef.current) {
+        tiltRef.current.style.transform = "rotateX(var(--rotate-y)) rotateY(var(--rotate-x))";
+      }
 
-      const { x, y } = getOffsets(event, shell);
+      const { x, y } = getOffsets(event);
       tiltEngine.setTarget(x, y);
     },
-    [tiltEngine]
+    [enableMobileTilt, getOffsets, measureShell, tiltEngine]
   );
 
-  const handlePointerLeave = useCallback((): void => {
-    const shell = shellRef.current;
-    if (!shell || !tiltEngine) return;
+  const handlePointerLeave = useCallback(
+    (event: PointerEvent): void => {
+      if (!tiltEngine) return;
+      if (!enableMobileTilt && event.pointerType !== "mouse") return;
 
-    tiltEngine.toCenter();
-
-    const checkSettle = (): void => {
-      const { x, y, tx, ty } = tiltEngine.getCurrent();
-      const settled = Math.hypot(tx - x, ty - y) < 0.6;
-      if (settled) {
-        shell.classList.remove("active");
-        wrapRef.current?.style.setProperty("--card-opacity", "0");
-        leaveRafRef.current = null;
-      } else {
-        leaveRafRef.current = requestAnimationFrame(checkSettle);
-      }
-    };
-    if (leaveRafRef.current) cancelAnimationFrame(leaveRafRef.current);
-    leaveRafRef.current = requestAnimationFrame(checkSettle);
-  }, [tiltEngine]);
+      isHoveredRef.current = false;
+      wrapRef.current?.style.setProperty("--card-opacity", "0");
+      tiltEngine.toCenter();
+    },
+    [enableMobileTilt, tiltEngine]
+  );
 
   const handleDeviceOrientation = useCallback(
     (event: DeviceOrientationEvent): void => {
-      const shell = shellRef.current;
-      if (!shell || !tiltEngine) return;
+      if (!tiltEngine) return;
 
       const { beta, gamma } = event;
       if (beta == null || gamma == null) return;
 
-      const centerX = shell.clientWidth / 2;
-      const centerY = shell.clientHeight / 2;
-      const x = clamp(centerX + gamma * mobileTiltSensitivity, 0, shell.clientWidth);
+      const { width, height } = rectRef.current;
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const x = clamp(centerX + gamma * mobileTiltSensitivity, 0, width);
       const y = clamp(
         centerY + (beta - ANIMATION_CONFIG.DEVICE_BETA_OFFSET) * mobileTiltSensitivity,
         0,
-        shell.clientHeight
+        height
       );
 
+      if (tiltRef.current) {
+        tiltRef.current.style.transform = "rotateX(var(--rotate-y)) rotateY(var(--rotate-x))";
+      }
       tiltEngine.setTarget(x, y);
     },
     [tiltEngine, mobileTiltSensitivity]
@@ -289,6 +295,13 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
 
     const shell = shellRef.current;
     if (!shell) return;
+
+    const ro = new ResizeObserver(() => {
+      measureShell();
+    });
+    ro.observe(shell);
+    const measured = measureShell();
+    tiltEngine.setImmediate(measured.width / 2, measured.height / 2);
 
     const pointerMoveHandler = handlePointerMove as EventListener;
     const pointerEnterHandler = handlePointerEnter as EventListener;
@@ -319,28 +332,24 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
     };
     shell.addEventListener("click", handleClick);
 
-    const initialX = (shell.clientWidth || 0) - ANIMATION_CONFIG.INITIAL_X_OFFSET;
-    const initialY = ANIMATION_CONFIG.INITIAL_Y_OFFSET;
-    tiltEngine.setImmediate(initialX, initialY);
-    tiltEngine.toCenter();
-    tiltEngine.beginInitial(ANIMATION_CONFIG.INITIAL_DURATION);
-
     const wrapEl = wrapRef.current;
+    const tiltEl = tiltRef.current;
     return () => {
+      isHoveredRef.current = false;
+      ro.disconnect();
       shell.removeEventListener("pointerenter", pointerEnterHandler);
       shell.removeEventListener("pointermove", pointerMoveHandler);
       shell.removeEventListener("pointerleave", pointerLeaveHandler);
       shell.removeEventListener("click", handleClick);
       window.removeEventListener("deviceorientation", deviceOrientationHandler);
-      if (enterTimerRef.current) window.clearTimeout(enterTimerRef.current);
-      if (leaveRafRef.current) cancelAnimationFrame(leaveRafRef.current);
       tiltEngine.cancel();
-      shell.classList.remove("entering");
       wrapEl?.style.setProperty("--card-opacity", "0");
+      if (tiltEl) tiltEl.style.transform = "none";
     };
   }, [
     enableTilt,
     enableMobileTilt,
+    measureShell,
     tiltEngine,
     handlePointerMove,
     handlePointerEnter,
@@ -352,8 +361,6 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
 
   const cardStyle = useMemo(
     () => ({
-      "--icon": iconUrl ? `url(${iconUrl})` : "none",
-      "--grain": grainUrl ? `url(${grainUrl})` : "none",
       "--inner-gradient": innerGradient ?? DEFAULT_INNER_GRADIENT,
       "--behind-glow-color": behindGlowColor ?? "rgba(125, 190, 255, 0.67)",
       "--behind-glow-size": behindGlowSize ?? "50%",
@@ -365,143 +372,131 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
       "--card-opacity": "0",
       "--rotate-x": "0deg",
       "--rotate-y": "0deg",
-      "--background-x": "50%",
-      "--background-y": "50%",
       "--card-radius": cardRadius,
-      "--sunpillar-1": "hsl(2, 100%, 73%)",
-      "--sunpillar-2": "hsl(53, 100%, 69%)",
-      "--sunpillar-3": "hsl(93, 100%, 69%)",
-      "--sunpillar-4": "hsl(176, 100%, 76%)",
-      "--sunpillar-5": "hsl(228, 100%, 74%)",
-      "--sunpillar-6": "hsl(283, 100%, 73%)",
-      "--sunpillar-clr-1": "var(--sunpillar-1)",
-      "--sunpillar-clr-2": "var(--sunpillar-2)",
-      "--sunpillar-clr-3": "var(--sunpillar-3)",
-      "--sunpillar-clr-4": "var(--sunpillar-4)",
-      "--sunpillar-clr-5": "var(--sunpillar-5)",
-      "--sunpillar-clr-6": "var(--sunpillar-6)",
     }),
-    [iconUrl, grainUrl, innerGradient, behindGlowColor, behindGlowSize, cardRadius]
+    [innerGradient, behindGlowColor, behindGlowSize, cardRadius]
   );
 
   const handleContactClick = useCallback((): void => {
     onContactClick?.();
   }, [onContactClick]);
 
-  // Complex styles that require CSS variables and can't be done with Tailwind
-  const shineStyle = {
-    maskImage: "var(--icon)",
-    maskMode: "luminance",
-    maskRepeat: "repeat",
-    maskSize: "150%",
-    maskPosition: "top calc(200% - (var(--background-y) * 5)) left calc(100% - var(--background-x))",
-    filter: "brightness(0.66) contrast(1.33) saturate(0.33) opacity(0.5)",
-    animation: "pc-holo-bg 18s linear infinite",
-    animationPlayState: "running" as const,
-    mixBlendMode: "color-dodge" as const,
-    transform: "translate3d(0, 0, 1px)",
-    overflow: "hidden" as const,
-    zIndex: 3,
-    backgroundColor: "transparent",
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-    backgroundImage: `
-      repeating-linear-gradient(
-        0deg,
-        var(--sunpillar-clr-1) 5%,
-        var(--sunpillar-clr-2) 10%,
-        var(--sunpillar-clr-3) 15%,
-        var(--sunpillar-clr-4) 20%,
-        var(--sunpillar-clr-5) 25%,
-        var(--sunpillar-clr-6) 30%,
-        var(--sunpillar-clr-1) 35%
-      ),
-      repeating-linear-gradient(
-        -45deg,
-        #0e152e 0%,
-        hsl(180, 10%, 60%) 3.8%,
-        hsl(180, 29%, 66%) 4.5%,
-        hsl(180, 10%, 60%) 5.2%,
-        #0e152e 10%,
-        #0e152e 12%
-      ),
-      radial-gradient(
-        farthest-corner circle at var(--pointer-x) var(--pointer-y),
-        hsla(0, 0%, 0%, 0.1) 12%,
-        hsla(0, 0%, 0%, 0.15) 20%,
-        hsla(0, 0%, 0%, 0.25) 120%
-      )
-    `.replace(/\s+/g, " "),
-    gridArea: "1 / -1",
-    borderRadius: cardRadius,
-    pointerEvents: "none" as const,
-  };
+  const shineStyle = useMemo<React.CSSProperties>(
+    () => ({
+      opacity: "var(--card-opacity)",
+      transition: "opacity 260ms ease-out",
+      overflow: "hidden",
+      zIndex: 1,
+      backgroundImage: `radial-gradient(
+        circle 280px at var(--pointer-x) var(--pointer-y),
+        rgba(139, 128, 249, 0.34) 0%,
+        rgba(113, 196, 255, 0.16) 42%,
+        transparent 74%
+      )`.replace(/\s+/g, " "),
+      gridArea: "1 / -1",
+      borderRadius: cardRadius,
+      pointerEvents: "none",
+    }),
+    [cardRadius]
+  );
 
-  const glareStyle: React.CSSProperties = {
-    transform: "translate3d(0, 0, 1.1px)",
-    overflow: "hidden",
-    backgroundImage: `radial-gradient(
-      farthest-corner circle at var(--pointer-x) var(--pointer-y),
-      hsl(248, 25%, 80%) 12%,
-      hsla(207, 40%, 30%, 0.8) 90%
-    )`,
-    mixBlendMode: "overlay",
-    filter: "brightness(0.8) contrast(1.2)",
-    zIndex: 4,
-    gridArea: "1 / -1",
-    borderRadius: cardRadius,
-    pointerEvents: "none",
-  };
+  const glareStyle = useMemo<React.CSSProperties>(
+    () => ({
+      overflow: "hidden",
+      backgroundImage: `
+        radial-gradient(
+          circle 220px at var(--pointer-x) var(--pointer-y),
+          rgba(255, 255, 255, 0.14) 0%,
+          rgba(190, 210, 255, 0.05) 38%,
+          transparent 72%
+        ),
+        linear-gradient(
+          115deg,
+          transparent calc(var(--pointer-from-left) * 60% - 8%),
+          rgba(255, 255, 255, 0.07) calc(var(--pointer-from-left) * 60% + 14%),
+          rgba(165, 210, 255, 0.10) calc(var(--pointer-from-left) * 60% + 20%),
+          rgba(255, 255, 255, 0.05) calc(var(--pointer-from-left) * 60% + 26%),
+          transparent calc(var(--pointer-from-left) * 60% + 44%)
+        )
+      `.replace(/\s+/g, " "),
+      opacity: "var(--card-opacity)",
+      transition: "opacity 260ms ease-out",
+      zIndex: 3,
+      gridArea: "1 / -1",
+      borderRadius: cardRadius,
+      pointerEvents: "none",
+    }),
+    [cardRadius]
+  );
+
+  const rimStyle = useMemo<React.CSSProperties>(
+    () => ({
+      padding: "1.5px",
+      borderRadius: cardRadius,
+      background: `radial-gradient(
+        circle 240px at var(--pointer-x) var(--pointer-y),
+        rgba(255, 255, 255, 0.55) 0%,
+        rgba(165, 180, 252, 0.32) 38%,
+        rgba(113, 196, 255, 0.10) 68%,
+        transparent 100%
+      )`.replace(/\s+/g, " "),
+      WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+      WebkitMaskComposite: "xor",
+      mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
+      maskComposite: "exclude",
+      opacity: "var(--card-opacity)",
+      transition: "opacity 260ms ease-out",
+      zIndex: 25,
+      gridArea: "1 / -1",
+      pointerEvents: "none",
+    }),
+    [cardRadius]
+  );
 
   return (
     <div
       ref={wrapRef}
-      className={`relative max-w-full ${enableMobileTilt ? "touch-none" : ""} ${className}`.trim()}
-      style={{ perspective: "500px", transform: "translate3d(0, 0, 0.1px)", ...cardStyle } as React.CSSProperties}
+      className={`relative w-full max-w-[360px] sm:max-w-[380px] ${enableMobileTilt ? "touch-none" : ""} ${className}`.trim()}
+      style={{ perspective: "1000px", ...cardStyle } as React.CSSProperties}
     >
-      {behindGlowEnabled && (
-        <div
-          className="absolute inset-0 z-0 pointer-events-none transition-opacity duration-200 ease-out"
-          style={{
-            background: `radial-gradient(circle at var(--pointer-x) var(--pointer-y), var(--behind-glow-color) 0%, transparent var(--behind-glow-size))`,
-            filter: "blur(50px) saturate(1.1)",
-            opacity: "calc(0.8 * var(--card-opacity))",
-          }}
-        />
-      )}
-      <div ref={shellRef} className="relative z-[1] group max-w-full">
-        <section
-          className="grid relative overflow-hidden max-w-full"
-          style={{
-            height: "80svh",
-            maxHeight: "540px",
-            aspectRatio: "0.718",
-            maxWidth: "100%",
-            borderRadius: cardRadius,
-            backgroundBlendMode: "color-dodge, normal, normal, normal",
-            boxShadow:
-              "rgba(0, 0, 0, 0.8) calc((var(--pointer-from-left) * 10px) - 3px) calc((var(--pointer-from-top) * 20px) - 6px) 20px -5px",
-            transition: "transform 1s ease",
-            transform: "translateZ(0) rotateX(0deg) rotateY(0deg)",
-            transformStyle: "flat",
-            isolation: "isolate",
-            backgroundColor: "rgba(0, 0, 0, 0.9)",
-            backfaceVisibility: "hidden",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transition = "none";
-            e.currentTarget.style.transform = "translateZ(0) rotateX(var(--rotate-y)) rotateY(var(--rotate-x))";
-          }}
-          onMouseLeave={(e) => {
-            const shell = shellRef.current;
-            if (shell?.classList.contains("entering")) {
-              e.currentTarget.style.transition = "transform 180ms ease-out";
-            } else {
-              e.currentTarget.style.transition = "transform 1s ease";
-            }
-            e.currentTarget.style.transform = "translateZ(0) rotateX(0deg) rotateY(0deg)";
-          }}
-        >
+      <div ref={shellRef} className="relative z-[1] group w-full">
+        <div ref={tiltRef} className="relative w-full" style={{ transform: "none" }}>
+          {behindGlowEnabled && (
+            <div
+              className="hidden md:block absolute inset-0 z-0 pointer-events-none transition-opacity duration-300 ease-out"
+              style={{
+                borderRadius: cardRadius,
+                boxShadow:
+                  "0 0 36px -4px color-mix(in srgb, var(--behind-glow-color) 42%, transparent), 0 0 72px -12px rgba(139, 128, 249, 0.28)",
+                opacity: "var(--card-opacity)",
+              }}
+            />
+          )}
+          {behindGlowEnabled && (
+            <div
+              className="hidden md:block absolute z-0 pointer-events-none transition-opacity duration-300 ease-out"
+              style={{
+                inset: "-96px",
+                background: `radial-gradient(
+                  circle 92px at calc(96px + (100% - 192px) * var(--pointer-from-left)) calc(96px + (100% - 192px) * var(--pointer-from-top)),
+                  color-mix(in srgb, var(--behind-glow-color) 32%, transparent) 0%,
+                  color-mix(in srgb, var(--behind-glow-color) 13%, transparent) 40%,
+                  color-mix(in srgb, var(--behind-glow-color) 3%, transparent) 72%,
+                  transparent 100%
+                )`.replace(/\s+/g, " "),
+                opacity: "var(--card-opacity)",
+              }}
+            />
+          )}
+          <section
+            className="grid relative z-[1] overflow-hidden w-full aspect-[0.718] max-h-[540px]"
+            style={{
+              borderRadius: cardRadius,
+              border: "1px solid rgba(255, 255, 255, 0.1)",
+              boxShadow: "0 20px 44px -12px rgba(0, 0, 0, 0.75)",
+              backgroundColor: "rgba(0, 0, 0, 0.9)",
+            }}
+          >
           <div
             className="absolute inset-0"
             style={{
@@ -512,35 +507,25 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
               gridArea: "1 / -1",
             }}
           >
-            {/* Shine layer */}
+            {/* Ambient hover sheen behind portrait */}
             <div style={shineStyle} />
-
-            {/* Glare layer */}
-            <div style={glareStyle} />
 
             {/* Avatar content */}
             <div
-              className="overflow-visible"
+              className="overflow-hidden relative z-[2]"
               style={{
-                mixBlendMode: "luminosity",
-                transform: "translateZ(2px)",
                 gridArea: "1 / -1",
                 borderRadius: cardRadius,
                 pointerEvents: "none",
-                backfaceVisibility: "hidden",
               }}
             >
               <img
-                className="w-full absolute left-1/2 bottom-[-1px] will-change-transform transition-transform duration-[120ms] ease-out"
+                className="w-full absolute left-0 bottom-[-1px] block"
                 src={avatarUrl}
                 alt={`${name || "User"} avatar`}
-                loading="lazy"
+                loading="eager"
                 style={{
-                  transformOrigin: "50% 100%",
-                  transform:
-                    "translateX(calc(-50% + (var(--pointer-from-left) - 0.5) * 6px)) translateZ(0) scaleY(calc(1 + (var(--pointer-from-top) - 0.5) * 0.02)) scaleX(calc(1 + (var(--pointer-from-left) - 0.5) * 0.01))",
                   borderRadius: cardRadius,
-                  backfaceVisibility: "hidden",
                 }}
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
@@ -549,31 +534,28 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
               />
             </div>
 
+            {/* Subtle specular glare above portrait */}
+            <div style={glareStyle} />
+
             {/* Details content */}
             <div
               className="max-h-full overflow-hidden text-center relative z-[5]"
               style={{
-                transform:
-                  "translate3d(calc(var(--pointer-from-left) * -6px + 3px), calc(var(--pointer-from-top) * -6px + 3px), 0.1px)",
-                mixBlendMode: "luminosity",
                 gridArea: "1 / -1",
                 borderRadius: cardRadius,
                 pointerEvents: "none",
               }}
             >
-              <div className="w-full absolute flex flex-col" style={{ top: "3em", display: "flex", gridArea: "auto" }}>
+              <div className="w-full absolute flex flex-col px-4" style={{ top: "2.6em", display: "flex", gridArea: "auto" }}>
                 <h3
                   className="font-semibold m-0"
                   style={{
-                    fontSize: "min(5svh, 3em)",
-                    backgroundImage: "linear-gradient(to bottom, #fff, #6f6fbe)",
-                    backgroundSize: "1em 1.5em",
+                    fontSize: "clamp(2rem, 6vw, 3rem)",
+                    backgroundImage: "linear-gradient(to bottom, #fff, #8c8ce0)",
                     WebkitTextFillColor: "transparent",
                     backgroundClip: "text",
                     WebkitBackgroundClip: "text",
                     display: "block",
-                    gridArea: "auto",
-                    borderRadius: "0",
                     pointerEvents: "auto",
                   }}
                 >
@@ -583,17 +565,14 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
                   className="font-semibold whitespace-nowrap mx-auto w-min"
                   style={{
                     position: "relative",
-                    top: "-12px",
-                    fontSize: "16px",
+                    top: "-8px",
+                    fontSize: "15px",
                     margin: "0 auto",
-                    backgroundImage: "linear-gradient(to bottom, #fff, #4a4ac0)",
-                    backgroundSize: "1em 1.5em",
+                    backgroundImage: "linear-gradient(to bottom, #fff, #7a7ad8)",
                     WebkitTextFillColor: "transparent",
                     backgroundClip: "text",
                     WebkitBackgroundClip: "text",
                     display: "block",
-                    gridArea: "auto",
-                    borderRadius: "0",
                     pointerEvents: "auto",
                   }}
                 >
@@ -605,57 +584,48 @@ const ProfileCardComponent: React.FC<ProfileCardProps> = ({
             {/* User Info & Contact Action Bar */}
             {showUserInfo && (
               <div
-                className="absolute z-20 flex items-center justify-between border border-white/20 pointer-events-auto transition-transform duration-200 overflow-hidden"
+                className="absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 z-20 flex items-center justify-between gap-2 border border-white/20 pointer-events-auto overflow-hidden px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl"
                 style={{
-                  bottom: "20px",
-                  left: "20px",
-                  right: "20px",
-                  background: "linear-gradient(135deg, rgba(14, 17, 30, 0.9) 0%, rgba(10, 12, 22, 0.85) 100%)",
-                  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 28px rgba(0, 0, 0, 0.45)",
-                  borderRadius: "16px",
-                  padding: "12px 14px",
-                  isolation: "isolate",
+                  background: "linear-gradient(135deg, rgba(14, 17, 30, 0.92) 0%, rgba(10, 12, 22, 0.88) 100%)",
+                  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 24px rgba(0, 0, 0, 0.42)",
                   transform: "translateZ(0)",
                 }}
               >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="rounded-full overflow-hidden border border-white/20 flex-shrink-0"
-                    style={{ width: "44px", height: "44px" }}
-                  >
-                    <img
-                      className="w-full h-full object-cover rounded-full"
+                <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                  <div className="relative h-10 w-10 sm:h-11 sm:w-11 shrink-0 overflow-hidden rounded-full border border-white/20">
+                    <Image
                       src={miniAvatarUrl || avatarUrl}
                       alt={`${name || "User"} mini avatar`}
-                      loading="lazy"
-                      style={{ display: "block", borderRadius: "50%", pointerEvents: "auto" }}
-                      onError={(e) => {
-                        const target = e.target as HTMLImageElement;
-                        target.onerror = null;
-                        target.style.opacity = "0.5";
-                      }}
+                      width={44}
+                      height={44}
+                      className="h-full w-full rounded-full object-cover"
                     />
                   </div>
-                  <div className="flex flex-col items-start gap-1">
-                    <div className="text-sm font-semibold text-white leading-none">@{handle}</div>
-                    <div className="flex items-center gap-1.5 text-xs text-white/80 leading-none">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>{status}</span>
+                  <div className="flex min-w-0 flex-col items-start gap-1">
+                    <div className="max-w-full truncate text-xs sm:text-sm font-semibold text-white leading-none">
+                      @{handle}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/80 leading-none">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                      <span className="truncate">{status}</span>
                     </div>
                   </div>
                 </div>
                 <button
-                  className="border border-white/20 rounded-lg px-4 py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 hover:border-white/40 cursor-pointer transition-all duration-200 ease-out hover:-translate-y-px active:translate-y-0 shadow-sm"
+                  className="shrink-0 whitespace-nowrap border border-white/20 rounded-lg px-3 py-2 sm:px-4 sm:py-2.5 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 hover:border-white/40 cursor-pointer transition-colors shadow-sm"
                   onClick={handleContactClick}
                   type="button"
-                  aria-label={`Contact ${name || "user"}`}
+                  aria-label={`${contactText} (@${handle})`}
                 >
                   {contactText}
                 </button>
               </div>
             )}
+            {/* Metallic edge rim highlight */}
+            <div style={rimStyle} />
           </div>
         </section>
+        </div>
       </div>
     </div>
   );

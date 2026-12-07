@@ -156,8 +156,8 @@ export default function ManagementTab({
                     {/* Card 2: Upload Post (.mdx) + Download Template */}
                     <div className="flex flex-col justify-between rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4">
                         <div>
-                            <div className="flex items-center justify-between gap-2 mb-2">
-                                <div className="flex items-center gap-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div className="flex items-center gap-2.5 min-w-0">
                                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/15 text-accent">
                                         <FileUp size={18} />
                                     </div>
@@ -272,7 +272,7 @@ export default function ManagementTab({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Unified Series Card */}
                     <div className="rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 flex flex-col justify-between gap-3">
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="flex flex-1 items-start gap-2.5 min-w-0">
                                 <div className="flex h-8 w-8 shrink-0 mt-0.5 items-center justify-center rounded-lg bg-accent/15 text-accent">
                                     <BookOpen size={16} />
@@ -338,7 +338,7 @@ export default function ManagementTab({
 
                     {/* Unified Tags Card */}
                     <div className="rounded-xl border border-(--border-color) bg-foreground/[0.03] p-4 flex flex-col justify-between gap-3">
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="flex flex-1 items-start gap-2.5 min-w-0">
                                 <div className="flex h-8 w-8 shrink-0 mt-0.5 items-center justify-center rounded-lg bg-blue-500/15 text-blue-500">
                                     <Tag size={16} />
@@ -424,7 +424,7 @@ export default function ManagementTab({
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Link
                             href="/docs"
                             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-(--border-color) bg-background px-3 text-xs font-medium text-foreground/75 hover:border-accent hover:text-accent transition-colors"
@@ -453,13 +453,15 @@ export default function ManagementTab({
                             key={item.id || item.slug}
                             type="button"
                             onClick={() => onOpenDocsEditor(item.slug)}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-(--border-color) bg-background px-2.5 py-1 text-xs text-foreground/85 hover:border-accent hover:bg-accent/10 hover:text-foreground transition-all cursor-pointer shadow-2xs"
+                            className="inline-flex w-full sm:w-auto max-w-full min-w-0 items-center gap-1.5 rounded-md border border-(--border-color) bg-background px-2.5 py-1.5 text-xs text-foreground/85 hover:border-accent hover:bg-accent/10 hover:text-foreground transition-all cursor-pointer shadow-2xs"
                         >
-                            <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-accent">
+                            <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-accent">
                                 {idx + 1}
                             </span>
-                            <span className="font-medium">{item.title}</span>
-                            <span className="font-mono text-[10px] text-foreground/50">
+                            <span className="min-w-0 flex-1 sm:flex-initial truncate text-left font-medium">
+                                {item.title}
+                            </span>
+                            <span className="shrink-0 max-w-[45%] truncate font-mono text-[10px] text-foreground/50">
                                 /{item.slug}
                             </span>
                         </button>

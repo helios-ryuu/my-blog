@@ -482,7 +482,7 @@ export default function BucketManager({
                             </span>
                         )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Button
                             type="button"
                             variant="utility"
@@ -558,7 +558,7 @@ export default function BucketManager({
                 </div>
 
                 {mode === "manage" && (
-                    <div className="flex flex-col gap-2 rounded-md border border-(--border-color) bg-foreground/5 py-2 px-6 sm:flex-row sm:items-center">
+                    <div className="flex flex-col gap-2 rounded-md border border-(--border-color) bg-foreground/5 py-2 px-3 sm:px-5 sm:flex-row sm:items-center">
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                             <FolderPlus size={15} className="shrink-0 text-accent" />
                             <input
@@ -591,7 +591,7 @@ export default function BucketManager({
                 {renameState && !selectedFile && (
                     <div className="rounded-md border border-accent/40 bg-accent/10 p-2">
                         <p className="mb-2 text-xs text-foreground/70">{t(renameState.type === "folder" ? "renameFolderTitle" : "newName")}</p>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <input
                                 value={renameState.to}
                                 onChange={(e) => setRenameState({ ...renameState, to: e.target.value })}
@@ -611,7 +611,7 @@ export default function BucketManager({
                 {deleteConfirm && !selectedFile && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-2">
                         <span className="text-sm text-foreground/80">{t("deleteFolderConfirm")}</span>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <Button variant="cancel" size="sm" onClick={() => setDeleteConfirm(null)}>{tCommon("cancel")}</Button>
                             <Button variant="danger" size="sm" onClick={() => handleDelete(deleteConfirm, "folder")}>{tCommon("delete")}</Button>
                         </div>
@@ -661,7 +661,7 @@ export default function BucketManager({
                                     onClick={() => navigateInto(f)}
                                     className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                                 >
-                                    <div className="w-10 h-10 rounded-md bg-foreground/5 flex items-center justify-center">
+                                    <div className="w-10 h-10 shrink-0 rounded-md bg-foreground/5 flex items-center justify-center">
                                         <Folder size={18} className="text-accent" />
                                     </div>
                                     <div className="flex-1 min-w-0">
@@ -673,10 +673,10 @@ export default function BucketManager({
                                             <span>{f.fileCount ?? 0} {t("filesCount")}</span>
                                         </div>
                                     </div>
-                                    <ChevronRight size={16} className="text-foreground/40" />
+                                    <ChevronRight size={16} className="shrink-0 text-foreground/40" />
                                 </button>
                                 {mode === "manage" && (
-                                    <div className="flex items-center gap-1">
+                                    <div className="flex shrink-0 items-center gap-1">
                                         <button
                                             type="button"
                                             onClick={() => setRenameState({ from: f.path, to: f.name, type: "folder" })}

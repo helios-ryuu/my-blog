@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useCallback } from "react";
 import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
 import { useMounted } from "@/hooks";
@@ -18,6 +19,10 @@ export default function ProfileView({ readmeHtml }: ProfileViewProps) {
     const { resolvedTheme } = useTheme();
     const mounted = useMounted();
     const isLight = mounted && resolvedTheme === "light";
+
+    const handleContactClick = useCallback(() => {
+        window.open("https://github.com/helios-ryuu", "_blank", "noopener,noreferrer");
+    }, []);
 
     return (
         <div className="relative min-h-screen w-full overflow-x-clip">
@@ -63,7 +68,7 @@ export default function ProfileView({ readmeHtml }: ProfileViewProps) {
                             showUserInfo={true}
                             enableTilt={true}
                             enableMobileTilt={false}
-                            onContactClick={() => window.open("https://github.com/helios-ryuu", "_blank", "noopener,noreferrer")}
+                            onContactClick={handleContactClick}
                             behindGlowEnabled={true}
                             innerGradient="linear-gradient(145deg,#60496e8c 0%,#71C4FF44 100%)"
                         />

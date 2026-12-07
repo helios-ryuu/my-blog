@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Metadata, Viewport } from "next";
-import { Lexend } from "next/font/google";
+import { JetBrains_Mono, Lexend } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import AppShell from "@/components/layout/AppShell";
@@ -12,6 +12,12 @@ import "./globals.css";
 const lexend = Lexend({
     subsets: ["latin", "vietnamese"],
     variable: "--font-lexend",
+    display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+    subsets: ["latin", "vietnamese"],
+    variable: "--font-jetbrains-mono",
     display: "swap",
 });
 
@@ -58,8 +64,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     } as CSSProperties;
 
     return (
-        <html lang={locale} suppressHydrationWarning style={accentStyle}>
-            <body className={`${lexend.variable} antialiased`}>
+        <html lang={locale} suppressHydrationWarning style={accentStyle} className={`${lexend.variable} ${jetbrainsMono.variable}`}>
+            <body className="antialiased">
                 <NextIntlClientProvider locale={locale} messages={messages}>
                     <AppShell
                         initialAccentColor={accentColor}

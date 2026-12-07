@@ -96,11 +96,11 @@ export default function DocsEditorModal({
     function handleAddDocSection() {
         const existingSlugs = new Set(items.map((item) => item.slug));
         let suffix = items.length + 1;
-        while (existingSlugs.has(`tai-lieu-moi-${suffix}`)) {
+        while (existingSlugs.has(`doc-${suffix}`)) {
             suffix += 1;
         }
         const newTitle = t("docsNewSectionTitle", { index: suffix });
-        const newSlug = `tai-lieu-moi-${suffix}`;
+        const newSlug = `doc-${suffix}`;
         const newItem: DocItem = {
             id: `${newSlug}-${Date.now()}`,
             slug: newSlug,
@@ -243,23 +243,23 @@ export default function DocsEditorModal({
                 className="flex h-[calc(100dvh-16px)] sm:h-[calc(100dvh-32px)] w-full max-w-[1760px] flex-col overflow-hidden rounded-xl border border-(--border-color) bg-background shadow-2xl"
             >
                 {/* Top Toolbar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border-color) bg-foreground/[0.02] px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/15 text-accent">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-(--border-color) bg-foreground/[0.02] px-3.5 py-2.5 sm:px-4 sm:py-3">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
                             <BookOpen size={17} />
                         </div>
-                        <h2 className="text-sm sm:text-base font-semibold text-foreground">
+                        <h2 className="text-sm sm:text-base font-semibold text-foreground truncate">
                             {t("docsEditorTitle")}
                         </h2>
 
-                        <div className="h-4 w-px bg-(--border-color)" />
+                        <div className="hidden sm:block h-4 w-px shrink-0 bg-(--border-color)" />
 
                         {/* Section selector */}
                         <select
                             value={activeIndex}
                             onChange={(e) => setActiveIndex(Number(e.target.value))}
                             aria-label={t("docsTopicsLabel")}
-                            className="h-8 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground outline-none focus:border-accent"
+                            className="h-8 min-w-0 max-w-full rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground outline-none focus:border-accent"
                         >
                             {items.map((item, idx) => (
                                 <option key={item.id || idx} value={idx}>
@@ -271,7 +271,7 @@ export default function DocsEditorModal({
                         <button
                             type="button"
                             onClick={handleAddDocSection}
-                            className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground/80 hover:border-accent hover:text-accent transition-colors cursor-pointer"
+                            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs font-medium text-foreground/80 hover:border-accent hover:text-accent transition-colors cursor-pointer"
                         >
                             <Plus size={13} />
                             <span>{t("docsAddSection")}</span>
@@ -281,7 +281,7 @@ export default function DocsEditorModal({
                             <button
                                 type="button"
                                 onClick={() => setIsDeleteConfirmOpen(true)}
-                                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 text-xs font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+                                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 text-xs font-medium text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
                             >
                                 <Trash2 size={13} />
                                 <span>{tCommon("delete")}</span>
@@ -293,7 +293,7 @@ export default function DocsEditorModal({
                                 type="button"
                                 onClick={handleResetDefaultMarkdownDoc}
                                 title={t("docsResetDefault")}
-                                className="inline-flex h-8 items-center gap-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs text-foreground/65 hover:text-foreground transition-colors cursor-pointer"
+                                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-(--border-color) bg-background px-2.5 text-xs text-foreground/65 hover:text-foreground transition-colors cursor-pointer"
                             >
                                 <RotateCcw size={12} />
                                 <span className="hidden md:inline">{t("docsResetDefault")}</span>
@@ -301,13 +301,13 @@ export default function DocsEditorModal({
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 w-full lg:w-auto">
                         {/* Mobile tab toggle */}
-                        <div className="flex items-center rounded-lg border border-(--border-color) bg-foreground/5 p-0.5 lg:hidden">
+                        <div className="flex items-center rounded-lg border border-(--border-color) bg-foreground/5 p-0.5 lg:hidden mr-auto">
                             <button
                                 type="button"
                                 onClick={() => setMobileTab("edit")}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                                     mobileTab === "edit"
                                         ? "bg-accent text-white shadow-sm"
                                         : "text-foreground/60 hover:text-foreground"
@@ -319,7 +319,7 @@ export default function DocsEditorModal({
                             <button
                                 type="button"
                                 onClick={() => setMobileTab("preview")}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                                     mobileTab === "preview"
                                         ? "bg-accent text-white shadow-sm"
                                         : "text-foreground/60 hover:text-foreground"
@@ -348,7 +348,7 @@ export default function DocsEditorModal({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-foreground/55 hover:bg-foreground/10 hover:text-foreground cursor-pointer"
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-foreground/55 hover:bg-foreground/10 hover:text-foreground cursor-pointer"
                             aria-label={tCommon("close")}
                         >
                             <X size={16} />
@@ -361,7 +361,7 @@ export default function DocsEditorModal({
                     {/* Left Column: MDX Editor */}
                     <div
                         style={{ "--pane-width": `${ratio * 100}%` } as React.CSSProperties}
-                        className={`relative h-full flex-col border-r border-(--border-color) ${
+                        className={`relative h-full flex-col lg:border-r border-(--border-color) ${
                             mobileTab === "edit" ? "flex w-full" : "hidden"
                         } lg:flex lg:w-[var(--pane-width)]`}
                     >
@@ -416,7 +416,7 @@ export default function DocsEditorModal({
                                 <span className="text-xs font-medium text-foreground/70">
                                     {t("docsInsertMediaHint")}
                                 </span>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
                                         onClick={() => setIsPickerOpen(true)}

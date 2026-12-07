@@ -180,7 +180,7 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
             id="site-nav-panel"
             className={`nav-panel-collapsible ${isOpen ? "is-open" : ""} ${
                 floating
-                    ? "px-3 py-1.5 z-[100] md:p-0 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:z-[100] md:w-max md:max-w-[calc(100vw-2rem)] md:pt-2 md:pb-2"
+                    ? "bg-background md:bg-transparent px-3 py-1.5 z-[100] md:p-0 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:z-[100] md:w-max md:max-w-[calc(100vw-2rem)] md:pt-2 md:pb-2"
                     : "z-[100]"
             } ${className}`}
         >
@@ -205,7 +205,7 @@ export default function NavigationPanel({ className = "", floating = true }: Nav
                     }}
                     className={
                         floating
-                            ? "rounded-[14px] border border-(--border-color) bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 px-3 py-2 w-max max-w-full mx-auto"
+                            ? "rounded-[14px] border border-(--border-color) bg-background md:bg-background/85 md:backdrop-blur-md md:supports-[backdrop-filter]:bg-background/75 px-3 py-2 w-max max-w-full mx-auto"
                             : "border-b border-(--border-color) bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70 px-4 py-1"
                     }
                 >

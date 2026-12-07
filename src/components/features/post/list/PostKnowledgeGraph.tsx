@@ -48,26 +48,146 @@ const NODE_COLORS = {
 } as const;
 
 /**
- * Thông số vật lý và tốc độ animation của Knowledge Graph.
- * Chỉnh trực tiếp các giá trị bên dưới để thay đổi độ giãn node, độ cứng lò xo, lực hút tâm và dòng chảy cạnh.
+ * Thông số vật lý, bố cục nhãn và tốc độ animation của Knowledge Graph.
+ *
+ * Chú thích nhanh về cơ chế hoạt động:
+ * - Mô phỏng lực (Force-directed) chạy theo hệ số nhiệt `alpha` (bắt đầu ~ 1, giảm dần qua `alphaDecay`).
+ * - Mỗi frame: lực đẩy tĩnh điện (repulsion) + lực tách va chạm (collision) + lực kéo lò xo theo cạnh (spring)
+ *   + lực hút về gốc tọa độ (centerGravity) được cộng vào vận tốc (`vx`, `vy`) và giảm chấn bởi `velocityDamping`.
+ * - Lưu ý riêng về `flowSpeed`: animation dòng chảy trên cạnh chạy liên tục theo thời gian thực (`dt`), độc lập với `alpha`.
  */
 const GRAPH_PHYSICS = {
-    repulsionStrength: 2150, // Lực đẩy giữa các node (lớn hơn -> giãn rộng hơn)
-    minRepulsionDistSq: 120, // Giới hạn bình phương khoảng cách tối thiểu để tránh văng quá mạnh
-    collisionPadding: 70, // Khoảng cách đệm tối thiểu giữa hai node (px)
-    collisionStrength: 0.3, // Độ mạnh lực tách khi hai node đè lên vùng đệm
+    /**
+     * Cường độ lực đẩy tĩnh điện giữa mọi cặp node (`(repulsionStrength * alpha) / max(minRepulsionDistSq, distSq)`).
+     * - Đơn vị / thang: hằng số lực vô hướng theo hệ tọa độ world.
+     * - Tăng -> toàn bộ đồ thị bung rộng hơn, khoảng trống giữa các cụm node thoáng hơn.
+     * - Giảm -> các cụm node xích lại gần, đồ thị gọn hơn nhưng dễ chật khi nhiều node.
+     * - Tránh đặt quá lớn (> 4500) vì node lẻ hoặc ít liên kết dễ bị đẩy văng xa khỏi vùng nhìn mặc định.
+     * - Khuyến nghị: 1400 – 2600.
+     */
+    repulsionStrength: 1850,
+
+    /**
+     * Ngưỡng bình phương khoảng cách tối thiểu (`px²`) dùng làm mẫu số khi tính lực đẩy (`Math.max(minRepulsionDistSq, distSq)`).
+     * - Đơn vị: px² (`900` = sàn khoảng cách `30px`).
+     * - Đóng vai trò "giảm xóc" cực đại khi kéo một node lướt sát hoặc xuyên qua node khác: tránh lực đẩy bùng phát đột biến làm văng node lân cận.
+     * - Tăng -> kéo thả xuyên node càng êm; giảm quá nhỏ (< 250) -> dễ giật/văng mạnh khi lắc node.
+     * - Khuyến nghị: 600 – 1600.
+     */
+    minRepulsionDistSq: 900,
+
+    /**
+     * Khoảng đệm tối thiểu (px) cộng thêm vào tổng bán kính hai node (`minDist = a.radius + b.radius + collisionPadding`).
+     * - Đơn vị: world px.
+     * - Tăng -> chừa nhiều khoảng thở xung quanh badge và tiêu đề bài viết, hạn chế chữ đè lên nhau.
+     * - Giảm -> các node đứng sát hơn; nếu nhỏ hơn chiều rộng nhãn dễ khiến tiêu đề bài viết chồng chéo.
+     * - Khuyến nghị: 45 – 100.
+     */
+    collisionPadding: 70,
+
+    /**
+     * Độ cứng lực tách mềm khi hai node vi phạm vùng đệm `minDist` (thang 0..1).
+     * - Kết hợp cùng giới hạn độ lún tối đa mỗi bước (`24px`) giúp các node đẩy nhau ra êm ái thay vì nảy bật khi lắc mạnh.
+     * - Tăng -> tách chồng lấn nhanh hơn nhưng cứng hơn; giảm -> dạt ra nhẹ nhàng hơn.
+     * - Khuyến nghị: 0.08 – 0.2.
+     */
+    collisionStrength: 0.12,
+
+    /**
+     * Độ dài nghỉ lý tưởng của lò xo cho từng loại cạnh (`edgeTargetLength[edge.kind]`, đơn vị world px).
+     * Lực lò xo kéo hoặc đẩy hai đầu mút tiến về khoảng cách này.
+     * Lưu ý: độ dài thực tế trên màn hình còn phụ thuộc vào `repulsionStrength` và `springStrength`.
+     */
     edgeTargetLength: {
-        category: 235, // Độ dài lý tưởng cạnh Article / Category -> Post (dài hơn cạnh tag)
-        series: 165, // Độ dài lý tưởng cạnh Series -> Post
-        tag: 140, // Độ dài lý tưởng cạnh Tag -> Post
+        /**
+         * Cạnh Article / Category -> Post: đặt dài hơn Series và Tag để nhóm bài cùng chủ đề dàn rộng,
+         * giúp node Category đóng vai trò "mỏ neo" thoáng bên ngoài cụm tag. (Khuyến nghị: 180 – 300)
+         */
+        category: 240,
+        /**
+         * Cạnh Series -> Post: độ dài trung bình để gom các bài trong cùng chuỗi bài gần nhau theo tuyến tính.
+         * (Khuyến nghị: 130 – 210)
+         */
+        series: 165,
+        /**
+         * Cạnh Tag -> Post: ngắn hơn Category để các bài có chung tag co cụm chặt, dễ nhận diện mối liên hệ trực tiếp.
+         * (Khuyến nghị: 100 – 180)
+         */
+        tag: 150,
     },
-    postLabelMaxWidth: 210, // Chiều rộng tối đa mỗi dòng tiêu đề bài viết (px) trước khi xuống dòng
-    springStrength: 0.04, // Độ cứng kéo đàn hồi dọc theo cạnh
-    centerGravity: 0.006, // Lực hút nhẹ giữ đồ thị quanh tâm
-    velocityDamping: 0.97, // Ma sát giảm tốc mỗi frame (0..1, nhỏ hơn -> dừng nhanh hơn)
-    alphaDecay: 0.96, // Tốc độ nguội của mô phỏng (< 1)
-    alphaStopThreshold: 0.002, // Ngưỡng dừng mô phỏng vật lý khi đã ổn định
-    flowSpeed: 18, // Tốc độ hạt & nét đứt chạy từ Category/Series/Tag -> Post (px/giây)
+
+    /**
+     * Chiều rộng tối đa mỗi dòng tiêu đề bài viết trên canvas (px, đã chia theo `invScale` khi render) trước khi xuống dòng.
+     * - Tăng -> tiêu đề trải ngang rộng hơn (ít dòng hơn), phù hợp khi `collisionPadding` lớn.
+     * - Giảm -> tiêu đề gọn theo chiều ngang thành nhiều dòng ngắn hơn, ít lấn sang node kế bên.
+     * - Đặt quá nhỏ (< 120) sẽ làm nhãn cao theo chiều dọc; quá lớn (> 300) dễ đè node bên cạnh.
+     * - Khuyến nghị: 160 – 250.
+     */
+    postLabelMaxWidth: 210,
+
+    /**
+     * Độ cứng lò xo dọc theo cạnh (đã chuẩn hóa theo 60fps).
+     * - Tăng -> cạnh kéo chặt về `edgeTargetLength` nhanh hơn, nhưng quá cao (> 0.08) dễ gây nảy/rung đàn hồi.
+     * - Giảm -> cạnh kéo êm và dẻo hơn khi cầm một node lắc qua lại.
+     * - Khuyến nghị: 0.02 – 0.05.
+     */
+    springStrength: 0.032,
+
+    /**
+     * Lực hút nhẹ kéo mọi node hướng về gốc tọa độ `(0, 0)` để tránh các thành phần liên thông rời rạc trôi mất khỏi viewport.
+     * - Tăng -> các cụm rời nhau tập trung sát tâm hơn.
+     * - Giảm (tiến về 0.002) -> đồ thị tỏa tự nhiên, ít bị bó vào giữa nhưng cụm cô lập có thể dạt xa tâm.
+     * - Khuyến nghị: 0.003 – 0.012.
+     */
+    centerGravity: 0.005,
+
+    /**
+     * Hệ số giữ vận tốc (ma sát) quy đổi cho mỗi frame 60fps (0..1, nhân lũy thừa theo `stepScale`).
+     * - Đặt quanh `0.85` giúp triệt tiêu dao động bouncy (gần trạng thái tắt dần tới hạn), đồng thời vẫn giữ độ trượt mượt khi `alpha` nguội dần.
+     * - Giá trị càng nhỏ (vd 0.72) -> phanh cứng nhanh; càng gần 1 (vd 0.96) -> lắc lư đàn hồi như cao su.
+     * - Không được >= 1.0 (vận tốc phình vô hạn). Khuyến nghị: 0.80 – 0.90.
+     */
+    velocityDamping: 0.85,
+
+    /**
+     * Giới hạn vận tốc tối đa của mỗi node trong một bước 60fps (đơn vị: world px/frame).
+     * - Ngăn hiện tượng "văng đạn" khi cầm 1 node lắc thật nhanh hoặc khi nhiều lực cộng dồn cùng lúc.
+     * - Tăng -> phản hồi theo tay nhanh hơn; giảm -> node luôn di chuyển từ tốn, điềm tĩnh.
+     * - Khuyến nghị: 8 – 18.
+     */
+    maxSpeed: 12,
+
+    /**
+     * Hệ số nguội của mô phỏng quy đổi cho mỗi bước 60fps (`alpha *= Math.pow(alphaDecay, stepScale)`, < 1).
+     * - Giá trị `0.982` cho phần đuôi giảm tốc kéo dài êm ái (~3–4 giây từ khi thả chuột tới lúc lắng hẳn) thay vì tụt về 0 đột ngột.
+     * - Nhỏ hơn (vd 0.94) -> lắng nhanh nhưng hơi gắt; lớn hơn (vd 0.99) -> trôi lâu hơn.
+     * - Không được >= 1.0 (mô phỏng không bao giờ nguội). Khuyến nghị: 0.97 – 0.99.
+     */
+    alphaDecay: 0.982,
+
+    /**
+     * Ngưỡng `alpha` để tắt dần các lực chủ động (repulsion / spring / gravity).
+     * Lưu ý: sau khi `alpha <= alphaStopThreshold`, mô phỏng vẫn tiếp tục giảm chấn vận tốc dư cho tới khi nhỏ hơn `velocityStopThreshold`
+     * để tránh đứng khựng đột ngột giữa chừng.
+     * - Khuyến nghị: 0.001 – 0.005.
+     */
+    alphaStopThreshold: 0.002,
+
+    /**
+     * Ngưỡng vận tốc dừng (world px/frame ở 60fps): mô phỏng chỉ dừng hẳn khi `alpha <= alphaStopThreshold`
+     * VÀ mọi node tự do đều có tốc độ <= ngưỡng này.
+     * - Giúp phần cuối chuyển động lịm xuống êm như nhung, không bị cắt ngang bất ngờ.
+     * - Khuyến nghị: 0.02 – 0.08.
+     */
+    velocityStopThreshold: 0.04,
+
+    /**
+     * Tốc độ dòng chảy animation (hạt sáng và nét đứt) di chuyển dọc theo cạnh từ Category/Series/Tag -> Post.
+     * - Đơn vị: world px/giây (đã tắt tự động nếu người dùng bật `prefers-reduced-motion`).
+     * - Tăng -> dòng chảy chạy nhanh và nổi bật hơn; đặt `0` nếu muốn dừng animation hoàn toàn.
+     * - Khuyến nghị: 10 – 35.
+     */
+    flowSpeed: 16,
 } as const;
 
 function wrapCanvasLines(
@@ -121,63 +241,79 @@ function advanceGraphPhysics(
     edges: GraphEdge[],
     nodeMap: Map<string, GraphNode>,
     alpha: number,
-): number {
-    if (nodes.length === 0 || alpha <= GRAPH_PHYSICS.alphaStopThreshold) return alpha;
+    dt = 1 / 60,
+): { alpha: number; settled: boolean } {
+    if (nodes.length === 0) {
+        return { alpha: 0, settled: true };
+    }
 
-    // Pairwise repulsion & collision separation
-    for (let i = 0; i < nodes.length; i++) {
-        const a = nodes[i];
-        for (let j = i + 1; j < nodes.length; j++) {
-            const b = nodes[j];
-            let dx = b.x - a.x;
-            let dy = b.y - a.y;
-            let distSq = dx * dx + dy * dy;
-            if (distSq < 1) {
-                dx = 0.7;
-                dy = 0.7;
-                distSq = 1;
+    const stepScale = Math.min(1.5, Math.max(0.25, dt * 60));
+    const forceAlpha = alpha > GRAPH_PHYSICS.alphaStopThreshold ? alpha : 0;
+
+    if (forceAlpha > 0) {
+        // Pairwise repulsion & soft collision separation
+        for (let i = 0; i < nodes.length; i++) {
+            const a = nodes[i];
+            for (let j = i + 1; j < nodes.length; j++) {
+                const b = nodes[j];
+                let dx = b.x - a.x;
+                let dy = b.y - a.y;
+                let distSq = dx * dx + dy * dy;
+                if (distSq < 1) {
+                    dx = 0.7;
+                    dy = 0.7;
+                    distSq = 1;
+                }
+                const dist = Math.sqrt(distSq);
+                const repulsion =
+                    (GRAPH_PHYSICS.repulsionStrength * forceAlpha)
+                    / Math.max(GRAPH_PHYSICS.minRepulsionDistSq, distSq);
+                const minDist = a.radius + b.radius + GRAPH_PHYSICS.collisionPadding;
+                const overlapDepth = dist < minDist ? Math.min(minDist - dist, 24) : 0;
+                const collisionForce =
+                    overlapDepth * GRAPH_PHYSICS.collisionStrength * Math.max(0.25, forceAlpha);
+                const fx = (dx / dist) * (repulsion + collisionForce) * stepScale;
+                const fy = (dy / dist) * (repulsion + collisionForce) * stepScale;
+
+                if (a.fx === null) {
+                    a.vx -= fx;
+                    a.vy -= fy;
+                }
+                if (b.fx === null) {
+                    b.vx += fx;
+                    b.vy += fy;
+                }
             }
-            const dist = Math.sqrt(distSq);
-            const repulsion = (GRAPH_PHYSICS.repulsionStrength * alpha) / Math.max(GRAPH_PHYSICS.minRepulsionDistSq, distSq);
-            const minDist = a.radius + b.radius + GRAPH_PHYSICS.collisionPadding;
-            const overlap = dist < minDist ? ((minDist - dist) / dist) * GRAPH_PHYSICS.collisionStrength : 0;
-            const fx = (dx / dist) * repulsion + dx * overlap;
-            const fy = (dy / dist) * repulsion + dy * overlap;
+        }
 
+        // Spring attraction along edges (independent length per taxonomy kind)
+        for (const edge of edges) {
+            const a = nodeMap.get(edge.source);
+            const b = nodeMap.get(edge.target);
+            if (!a || !b) continue;
+            const targetLen = GRAPH_PHYSICS.edgeTargetLength[edge.kind];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+            const force = ((dist - targetLen) / dist) * GRAPH_PHYSICS.springStrength * forceAlpha * stepScale;
+            const fx = dx * force;
+            const fy = dy * force;
             if (a.fx === null) {
-                a.vx -= fx;
-                a.vy -= fy;
+                a.vx += fx;
+                a.vy += fy;
             }
             if (b.fx === null) {
-                b.vx += fx;
-                b.vy += fy;
+                b.vx -= fx;
+                b.vy -= fy;
             }
         }
     }
 
-    // Spring attraction along edges (independent length per taxonomy kind)
-    for (const edge of edges) {
-        const a = nodeMap.get(edge.source);
-        const b = nodeMap.get(edge.target);
-        if (!a || !b) continue;
-        const targetLen = GRAPH_PHYSICS.edgeTargetLength[edge.kind];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
-        const force = ((dist - targetLen) / dist) * GRAPH_PHYSICS.springStrength * alpha;
-        const fx = dx * force;
-        const fy = dy * force;
-        if (a.fx === null) {
-            a.vx += fx;
-            a.vy += fy;
-        }
-        if (b.fx === null) {
-            b.vx -= fx;
-            b.vy -= fy;
-        }
-    }
+    // Center gravity + dt-normalized velocity damping + speed cap
+    const damping = Math.pow(GRAPH_PHYSICS.velocityDamping, stepScale);
+    const maxSpeedSq = GRAPH_PHYSICS.maxSpeed * GRAPH_PHYSICS.maxSpeed;
+    let maxObservedSpeedSq = 0;
 
-    // Center gravity + integrate
     for (const node of nodes) {
         if (node.fx !== null && node.fy !== null) {
             node.x = node.fx;
@@ -186,13 +322,39 @@ function advanceGraphPhysics(
             node.vy = 0;
             continue;
         }
-        node.vx = (node.vx - node.x * GRAPH_PHYSICS.centerGravity * alpha) * GRAPH_PHYSICS.velocityDamping;
-        node.vy = (node.vy - node.y * GRAPH_PHYSICS.centerGravity * alpha) * GRAPH_PHYSICS.velocityDamping;
-        node.x += node.vx;
-        node.y += node.vy;
+        const gx = forceAlpha > 0 ? node.x * GRAPH_PHYSICS.centerGravity * forceAlpha * stepScale : 0;
+        const gy = forceAlpha > 0 ? node.y * GRAPH_PHYSICS.centerGravity * forceAlpha * stepScale : 0;
+        node.vx = (node.vx - gx) * damping;
+        node.vy = (node.vy - gy) * damping;
+
+        let speedSq = node.vx * node.vx + node.vy * node.vy;
+        if (speedSq > maxSpeedSq) {
+            const scale = GRAPH_PHYSICS.maxSpeed / Math.sqrt(speedSq);
+            node.vx *= scale;
+            node.vy *= scale;
+            speedSq = maxSpeedSq;
+        }
+
+        node.x += node.vx * stepScale;
+        node.y += node.vy * stepScale;
+        if (speedSq > maxObservedSpeedSq) {
+            maxObservedSpeedSq = speedSq;
+        }
     }
 
-    return alpha * GRAPH_PHYSICS.alphaDecay;
+    const nextAlpha = forceAlpha > 0 ? alpha * Math.pow(GRAPH_PHYSICS.alphaDecay, stepScale) : 0;
+    const stopSpeedSq = GRAPH_PHYSICS.velocityStopThreshold * GRAPH_PHYSICS.velocityStopThreshold;
+    const settled = nextAlpha <= GRAPH_PHYSICS.alphaStopThreshold && maxObservedSpeedSq <= stopSpeedSq;
+
+    if (settled) {
+        for (const node of nodes) {
+            node.vx = 0;
+            node.vy = 0;
+        }
+        return { alpha: 0, settled: true };
+    }
+
+    return { alpha: nextAlpha, settled: false };
 }
 
 export default function PostKnowledgeGraph({
@@ -221,6 +383,7 @@ export default function PostKnowledgeGraph({
     const neighborsRef = useRef<Map<string, Set<string>>>(new Map());
     const cameraRef = useRef<{ x: number; y: number; scale: number }>({ x: 0, y: 0, scale: 1 });
     const alphaRef = useRef<number>(1);
+    const physicsSettledRef = useRef<boolean>(false);
     const flowPhaseRef = useRef<number>(0);
     const reducedMotionRef = useRef<boolean>(false);
     const hoveredIdRef = useRef<string | null>(null);
@@ -238,7 +401,7 @@ export default function PostKnowledgeGraph({
     });
 
     const dragStateRef = useRef<{
-        mode: "node" | "pan" | null;
+        mode: "node" | "pan" | "pinch" | null;
         nodeId: string | null;
         lastX: number;
         lastY: number;
@@ -254,6 +417,11 @@ export default function PostKnowledgeGraph({
         startY: 0,
         moved: false,
     });
+
+    const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+    const activePointerIdRef = useRef<number | null>(null);
+    const pinchStateRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
+    const zoomDisplayRef = useRef<number>(100);
 
     useEffect(() => {
         focusedSeriesRef.current = focusedSeriesId;
@@ -619,13 +787,16 @@ export default function PostKnowledgeGraph({
         ctx.restore();
     }, []);
 
-    const stepPhysics = useCallback(() => {
-        alphaRef.current = advanceGraphPhysics(
+    const stepPhysics = useCallback((dt = 1 / 60) => {
+        const result = advanceGraphPhysics(
             nodesRef.current,
             edgesRef.current,
             nodeMapRef.current,
             alphaRef.current,
+            dt,
         );
+        alphaRef.current = result.alpha;
+        physicsSettledRef.current = result.settled;
     }, []);
 
     useEffect(() => {
@@ -647,16 +818,19 @@ export default function PostKnowledgeGraph({
         reducedMotionRef.current = reducedMotion;
 
         if (reducedMotion) {
+            physicsSettledRef.current = false;
             alphaRef.current = 1;
-            for (let i = 0; i < 150; i++) {
-                stepPhysics();
+            for (let i = 0; i < 220; i++) {
+                stepPhysics(1 / 60);
             }
             alphaRef.current = 0;
+            physicsSettledRef.current = true;
             drawGraph();
             return;
         }
 
         alphaRef.current = 1;
+        physicsSettledRef.current = false;
     }, [drawGraph, graphData, stepPhysics]);
 
     // Main animation + ResizeObserver loop
@@ -667,7 +841,7 @@ export default function PostKnowledgeGraph({
 
         const resizeCanvas = () => {
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const w = Math.max(300, container.clientWidth);
+            const w = Math.max(240, container.clientWidth);
             const h = Math.max(420, container.clientHeight);
             canvas.width = Math.floor(w * dpr);
             canvas.height = Math.floor(h * dpr);
@@ -695,7 +869,7 @@ export default function PostKnowledgeGraph({
             lastTime = now;
 
             const isPhysicsActive =
-                alphaRef.current > GRAPH_PHYSICS.alphaStopThreshold
+                !physicsSettledRef.current
                 || dragStateRef.current.mode === "node";
             const isFlowActive =
                 !reducedMotionRef.current
@@ -706,7 +880,7 @@ export default function PostKnowledgeGraph({
                 flowPhaseRef.current = (flowPhaseRef.current + dt * GRAPH_PHYSICS.flowSpeed) % 10000;
             }
             if (isPhysicsActive) {
-                stepPhysics();
+                stepPhysics(dt);
             }
             if (isPhysicsActive || isFlowActive) {
                 drawGraph();
@@ -743,7 +917,11 @@ export default function PostKnowledgeGraph({
             cam.scale = nextScale;
             cam.x = mx - rect.width / 2 - wx * nextScale;
             cam.y = my - rect.height / 2 - wy * nextScale;
-            setZoomDisplay(Math.round(nextScale * 100));
+            const roundedZoom = Math.round(nextScale * 100);
+            if (zoomDisplayRef.current !== roundedZoom) {
+                zoomDisplayRef.current = roundedZoom;
+                setZoomDisplay(roundedZoom);
+            }
             drawGraph();
         };
 
@@ -763,7 +941,7 @@ export default function PostKnowledgeGraph({
     }, []);
 
     const hitTestNode = useCallback((wx: number, wy: number): GraphNode | null => {
-        const hitPad = 6 / cameraRef.current.scale;
+        const hitPad = 8 / cameraRef.current.scale;
         for (let i = nodesRef.current.length - 1; i >= 0; i--) {
             const node = nodesRef.current[i];
             const dx = wx - node.x;
@@ -775,6 +953,91 @@ export default function PostKnowledgeGraph({
         }
         return null;
     }, []);
+
+    const getPinchMetrics = useCallback(() => {
+        const canvas = canvasRef.current;
+        if (!canvas || activePointersRef.current.size < 2) return null;
+        const pts = Array.from(activePointersRef.current.values());
+        const rect = canvas.getBoundingClientRect();
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        return {
+            dist: Math.max(1, Math.hypot(dx, dy)),
+            midX: (pts[0].x + pts[1].x) / 2 - rect.left,
+            midY: (pts[0].y + pts[1].y) / 2 - rect.top,
+            rectWidth: rect.width,
+            rectHeight: rect.height,
+        };
+    }, []);
+
+    const releasePointer = useCallback((pointerId: number, isCancel: boolean) => {
+        const canvas = canvasRef.current;
+        activePointersRef.current.delete(pointerId);
+        try {
+            canvas?.releasePointerCapture(pointerId);
+        } catch {
+            // Ignore release failures
+        }
+
+        const drag = dragStateRef.current;
+        const remainingCount = activePointersRef.current.size;
+
+        if (remainingCount === 1) {
+            const nextEntry = activePointersRef.current.entries().next().value;
+            if (nextEntry) {
+                const [remainingId, pos] = nextEntry;
+                activePointerIdRef.current = remainingId;
+                pinchStateRef.current = null;
+                dragStateRef.current = {
+                    mode: "pan",
+                    nodeId: null,
+                    lastX: pos.x,
+                    lastY: pos.y,
+                    startX: pos.x,
+                    startY: pos.y,
+                    moved: true,
+                };
+            }
+            return;
+        }
+
+        if (remainingCount === 0) {
+            pinchStateRef.current = null;
+            activePointerIdRef.current = null;
+            const wasClick = !isCancel && !drag.moved;
+
+            if (drag.mode === "node" && drag.nodeId) {
+                const node = nodeMapRef.current.get(drag.nodeId);
+                if (node) {
+                    node.fx = null;
+                    node.fy = null;
+                    if (wasClick) {
+                        if (node.kind === "post" && node.post) {
+                            const href = `/post/${node.post.slug}`;
+                            startNavigationLoading(href);
+                            router.push(href);
+                        } else if (node.kind === "category" && node.categorySlug) {
+                            onSelectCategory(node.categorySlug);
+                        } else if (node.kind === "tag" && node.tagName) {
+                            onSelectTag(node.tagName);
+                        } else if (node.kind === "series") {
+                            setFocusedSeriesId((prev) => (prev === node.id ? null : node.id));
+                            drawGraph();
+                        }
+                    } else if (drag.moved) {
+                        physicsSettledRef.current = false;
+                        alphaRef.current = Math.max(alphaRef.current, 0.32);
+                    }
+                }
+            } else if (wasClick && focusedSeriesRef.current) {
+                setFocusedSeriesId(null);
+                drawGraph();
+            }
+
+            dragStateRef.current.mode = null;
+            dragStateRef.current.nodeId = null;
+        }
+    }, [drawGraph, onSelectCategory, onSelectTag, router]);
 
     function adjustZoom(factor: number) {
         const cam = cameraRef.current;
@@ -876,7 +1139,49 @@ export default function PostKnowledgeGraph({
                     onPointerDown={(e) => {
                         const canvas = canvasRef.current;
                         if (!canvas) return;
-                        canvas.setPointerCapture(e.pointerId);
+                        try {
+                            canvas.setPointerCapture(e.pointerId);
+                        } catch {
+                            // Ignore capture errors on synthetic pointers
+                        }
+                        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+                        if (activePointersRef.current.size >= 2) {
+                            const prevDrag = dragStateRef.current;
+                            if (prevDrag.mode === "node" && prevDrag.nodeId) {
+                                const pinned = nodeMapRef.current.get(prevDrag.nodeId);
+                                if (pinned) {
+                                    pinned.fx = null;
+                                    pinned.fy = null;
+                                }
+                            }
+                            if (hoveredIdRef.current) {
+                                hoveredIdRef.current = null;
+                                setHoveredNode(null);
+                            }
+                            const pinch = getPinchMetrics();
+                            if (pinch) {
+                                pinchStateRef.current = {
+                                    dist: pinch.dist,
+                                    midX: pinch.midX,
+                                    midY: pinch.midY,
+                                };
+                            }
+                            activePointerIdRef.current = null;
+                            dragStateRef.current = {
+                                mode: "pinch",
+                                nodeId: null,
+                                lastX: e.clientX,
+                                lastY: e.clientY,
+                                startX: e.clientX,
+                                startY: e.clientY,
+                                moved: true,
+                            };
+                            drawGraph();
+                            return;
+                        }
+
+                        activePointerIdRef.current = e.pointerId;
                         const world = screenToWorld(e.clientX, e.clientY);
                         const hit = hitTestNode(world.x, world.y);
                         if (hit) {
@@ -891,7 +1196,8 @@ export default function PostKnowledgeGraph({
                                 startY: e.clientY,
                                 moved: false,
                             };
-                            alphaRef.current = Math.max(alphaRef.current, 0.35);
+                            physicsSettledRef.current = false;
+                            alphaRef.current = Math.max(alphaRef.current, 0.32);
                         } else {
                             dragStateRef.current = {
                                 mode: "pan",
@@ -905,8 +1211,39 @@ export default function PostKnowledgeGraph({
                         }
                     }}
                     onPointerMove={(e) => {
+                        if (activePointersRef.current.has(e.pointerId)) {
+                            activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                        }
+
                         const drag = dragStateRef.current;
+                        if (drag.mode === "pinch" && activePointersRef.current.size >= 2) {
+                            const metrics = getPinchMetrics();
+                            const prevPinch = pinchStateRef.current;
+                            if (metrics && prevPinch) {
+                                const cam = cameraRef.current;
+                                const nextScale = Math.min(2.6, Math.max(0.35, cam.scale * (metrics.dist / prevPinch.dist)));
+                                const wx = (prevPinch.midX - metrics.rectWidth / 2 - cam.x) / cam.scale;
+                                const wy = (prevPinch.midY - metrics.rectHeight / 2 - cam.y) / cam.scale;
+                                cam.scale = nextScale;
+                                cam.x = metrics.midX - metrics.rectWidth / 2 - wx * nextScale;
+                                cam.y = metrics.midY - metrics.rectHeight / 2 - wy * nextScale;
+                                pinchStateRef.current = {
+                                    dist: metrics.dist,
+                                    midX: metrics.midX,
+                                    midY: metrics.midY,
+                                };
+                                const roundedZoom = Math.round(nextScale * 100);
+                                if (zoomDisplayRef.current !== roundedZoom) {
+                                    zoomDisplayRef.current = roundedZoom;
+                                    setZoomDisplay(roundedZoom);
+                                }
+                                drawGraph();
+                            }
+                            return;
+                        }
+
                         if (drag.mode === "node" && drag.nodeId) {
+                            if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
                             const travel = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
                             if (travel >= 5) drag.moved = true;
                             const node = nodeMapRef.current.get(drag.nodeId);
@@ -916,12 +1253,14 @@ export default function PostKnowledgeGraph({
                                 node.fy = world.y;
                                 node.x = world.x;
                                 node.y = world.y;
-                                alphaRef.current = Math.max(alphaRef.current, 0.25);
+                                physicsSettledRef.current = false;
+                                alphaRef.current = Math.max(alphaRef.current, 0.28);
                                 drawGraph();
                             }
                             return;
                         }
                         if (drag.mode === "pan") {
+                            if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
                             const travel = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
                             if (travel >= 5) drag.moved = true;
                             cameraRef.current.x += e.clientX - drag.lastX;
@@ -931,6 +1270,8 @@ export default function PostKnowledgeGraph({
                             drawGraph();
                             return;
                         }
+
+                        if (e.pointerType === "touch") return;
 
                         const world = screenToWorld(e.clientX, e.clientY);
                         const hit = hitTestNode(world.x, world.y);
@@ -944,41 +1285,8 @@ export default function PostKnowledgeGraph({
                             drawGraph();
                         }
                     }}
-                    onPointerUp={(e) => {
-                        const drag = dragStateRef.current;
-                        const wasClick = !drag.moved;
-                        if (drag.mode === "node" && drag.nodeId) {
-                            const node = nodeMapRef.current.get(drag.nodeId);
-                            if (node) {
-                                node.fx = null;
-                                node.fy = null;
-                                if (wasClick) {
-                                    if (node.kind === "post" && node.post) {
-                                        const href = `/post/${node.post.slug}`;
-                                        startNavigationLoading(href);
-                                        router.push(href);
-                                    } else if (node.kind === "category" && node.categorySlug) {
-                                        onSelectCategory(node.categorySlug);
-                                    } else if (node.kind === "tag" && node.tagName) {
-                                        onSelectTag(node.tagName);
-                                    } else if (node.kind === "series") {
-                                        setFocusedSeriesId((prev) => (prev === node.id ? null : node.id));
-                                        drawGraph();
-                                    }
-                                }
-                            }
-                        } else if (wasClick && focusedSeriesRef.current) {
-                            setFocusedSeriesId(null);
-                            drawGraph();
-                        }
-                        dragStateRef.current.mode = null;
-                        dragStateRef.current.nodeId = null;
-                        try {
-                            canvasRef.current?.releasePointerCapture(e.pointerId);
-                        } catch {
-                            // Ignore release failures
-                        }
-                    }}
+                    onPointerUp={(e) => releasePointer(e.pointerId, false)}
+                    onPointerCancel={(e) => releasePointer(e.pointerId, true)}
                     onPointerLeave={() => {
                         if (hoveredIdRef.current) {
                             hoveredIdRef.current = null;
@@ -1011,7 +1319,7 @@ export default function PostKnowledgeGraph({
 
                 {/* Hover Node Preview Card */}
                 {hoveredNode && (
-                    <div className="pointer-events-none absolute top-3 right-3 z-10 w-80 rounded-xl border border-(--border-color) bg-background/95 backdrop-blur-md px-3.5 pt-2.5 pb-3.5 shadow-xl space-y-1.5">
+                    <div className="pointer-events-none absolute top-3 right-3 z-10 w-80 max-w-[calc(100%-1.5rem)] rounded-xl border border-(--border-color) bg-background/95 backdrop-blur-md px-3.5 pt-2.5 pb-3.5 shadow-xl space-y-1.5">
                         {hoveredNode.kind === "post" && hoveredNode.post ? (
                             <>
                                 <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase text-foreground/55">
@@ -1019,7 +1327,7 @@ export default function PostKnowledgeGraph({
                                         {hoveredNode.post.categoryName || hoveredNode.post.category || t("graphLegendPost")}
                                     </span>
                                     <span>
-                                        {hoveredNode.post.readingTime}m · {hoveredNode.post.date ? formatLocalizedDate(hoveredNode.post.date, locale) : ""}
+                                        {t("readingMinutes", { count: hoveredNode.post.readingTime })} · {hoveredNode.post.date ? formatLocalizedDate(hoveredNode.post.date, locale) : ""}
                                     </span>
                                 </div>
                                 <h4 className="text-sm font-semibold text-foreground line-clamp-2">

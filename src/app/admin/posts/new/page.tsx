@@ -9,11 +9,13 @@ import { startNavigationLoading } from "@/lib/navigation-loading";
 export default function NewPostPage() {
     const router = useRouter();
     const { showToast } = useToast();
-    const { refreshAdminData } = useAdminCache();
+    const { posts: cachedPosts, refreshAdminData } = useAdminCache();
     return (
         <PostEditorModal
             mode="create"
             onShowToast={showToast}
+            existingTitles={cachedPosts.map((p) => p.title)}
+            existingSlugs={cachedPosts.map((p) => p.slug)}
             onSuccess={() => {
                 void refreshAdminData();
                 startNavigationLoading("/admin");

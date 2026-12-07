@@ -41,6 +41,7 @@ export function usePostForm(opts: UsePostFormOptions) {
     const [selectedTagIds, setSelectedTagIds] = useState<number[]>(opts.initialTagIds ?? []);
     const [isLoading, setIsLoading] = useState(false);
     const [isFetching, setIsFetching] = useState(mode === "edit");
+    const [initialPublished, setInitialPublished] = useState(Boolean(opts.initialData?.published));
     const [error, setError] = useState("");
     const [submitted, setSubmitted] = useState(false);
     const [mdxSource, setMdxSource] = useState<MDXRemoteSerializeResult | null>(null);
@@ -94,8 +95,9 @@ export function usePostForm(opts: UsePostFormOptions) {
                 post_type: p.series_id ? "series" : "standalone",
                 series_id: p.series_id,
                 series_order: p.series_order,
-                published: p.published,
+                published: Boolean(p.published),
             });
+            setInitialPublished(Boolean(p.published));
             setSelectedTagIds((p.tags ?? []).map((t: { id: number }) => t.id));
         } catch (e) {
             onShowToast?.("error", e instanceof Error ? e.message : t("loadError"));
@@ -142,9 +144,15 @@ export function usePostForm(opts: UsePostFormOptions) {
         setSelectedTagIds((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));
     }, []);
 
-    const submit = useCallback(async () => {
+    const validateBeforeSubmit = useCallback((): boolean => {
         setSubmitted(true);
-        if (validation.hasValidationErrors) return;
+        return !validation.hasValidationErrors;
+    }, [validation.hasValidationErrors]);
+
+    const submit = useCallback(async (overridePublished?: boolean): Promise<boolean> => {
+        setSubmitted(true);
+        if (validation.hasValidationErrors) return false;
+        const targetPublished = overridePublished ?? formData.published;
         setIsLoading(true);
         setError("");
         try {
@@ -164,34 +172,39 @@ export function usePostForm(opts: UsePostFormOptions) {
                     reading_time: formData.reading_time,
                     series_id: formData.post_type === "series" ? formData.series_id : null,
                     series_order: formData.post_type === "series" ? formData.series_order : null,
-                    published: formData.published,
+                    published: targetPublished,
                     tag_ids: selectedTagIds,
                 }),
             });
             const json = await res.json();
             if (!json.success) throw new Error(json.message || t("savePostError"));
-            const successMsg = !formData.published
+            const successMsg = !targetPublished
                 ? t("draftSaved")
                 : mode === "create"
                     ? t("postCreated")
-                    : t("postUpdated");
+                    : !initialPublished
+                        ? t("publishPostSuccess")
+                        : t("postUpdated");
             onShowToast?.("success", successMsg);
             if (!onSuccess) {
                 setFlashToast("success", successMsg);
             }
             onSuccess?.({ id: json.data.id, slug: json.data.slug });
+            return true;
         } catch (e) {
             const msg = e instanceof Error ? e.message : t("unknownError");
             setError(msg);
             onShowToast?.("error", msg);
+            return false;
         } finally {
             setIsLoading(false);
         }
-    }, [validation.hasValidationErrors, mode, postId, formData, selectedTagIds, onShowToast, onSuccess, t]);
+    }, [validation.hasValidationErrors, formData, mode, postId, selectedTagIds, t, initialPublished, onShowToast, onSuccess]);
 
     return {
         formData,
         setFormData,
+        initialPublished,
         tags,
         setTags,
         categories,
@@ -207,6 +220,7 @@ export function usePostForm(opts: UsePostFormOptions) {
         isLoading,
         isFetching,
         error,
+        validateBeforeSubmit,
         submit,
         refreshTags: fetchTaxonomy,
     };
