@@ -288,7 +288,7 @@ export default function DatabaseErDiagram({ counts }: DatabaseErDiagramProps) {
   }, [counts, setNodes]);
 
   return (
-    <div className="h-[650px] w-full rounded-xl border border-(--border-color) bg-background/50 backdrop-blur-xs overflow-hidden shadow-inner">
+    <div className="h-[460px] sm:h-[600px] lg:h-[650px] w-full rounded-xl border border-(--border-color) bg-background/50 backdrop-blur-xs overflow-hidden shadow-inner">
       <ReactFlow
         className={flowThemeClass}
         nodes={nodes}

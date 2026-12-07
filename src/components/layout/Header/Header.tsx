@@ -81,7 +81,7 @@ export default function Header() {
         .sort((a, b) => b.href.length - a.href.length)[0];
 
     return (
-        <header className="relative flex h-10 shrink-0 items-center border-b border-(--border-color) bg-transparent md:bg-background z-50 md:z-50">
+        <header className="relative flex h-10 shrink-0 items-center border-b border-(--border-color) bg-background z-50">
             {/* Left: Logo & Breadcrumb */}
             <div className="relative z-10 hidden h-full md:max-w-[calc(100%-22rem)] lg:max-w-[calc(50%-14rem)] shrink-0 items-center text-foreground md:flex md:pl-4 lg:pl-8">
                 <Link href="/" aria-label={SITE_NAME} className="mr-2 transition-opacity hover:opacity-75">

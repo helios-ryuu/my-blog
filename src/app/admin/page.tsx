@@ -173,6 +173,7 @@ export default function AdminPage() {
                         handleRefresh();
                     }}
                     onShowToast={showToast}
+                    existingTitles={posts.filter((p) => p.id !== editPostId).map((p) => p.title)}
                     existingSlugs={posts.filter((p) => p.id !== editPostId).map((p) => p.slug)}
                 />
             )}

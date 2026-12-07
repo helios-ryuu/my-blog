@@ -198,13 +198,13 @@ export default function UploadPostModal({
                 className="flex max-h-[min(780px,calc(100dvh-24px))] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-(--border-color) bg-background shadow-2xl"
             >
                 {/* Header */}
-                <header className="flex shrink-0 items-start justify-between gap-4 border-b border-(--border-color) px-5 py-4">
-                    <div className="flex items-center gap-3">
+                <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-(--border-color) px-4 py-3 sm:px-5 sm:py-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
                             <FileUp size={18} />
                         </div>
-                        <div>
-                            <h2 id="upload-post-modal-title" className="text-base font-semibold text-foreground">
+                        <div className="min-w-0">
+                            <h2 id="upload-post-modal-title" className="text-base font-semibold text-foreground truncate">
                                 {t("uploadPostTitle")}
                             </h2>
                             <p className="mt-0.5 text-xs text-foreground/60">
@@ -212,7 +212,7 @@ export default function UploadPostModal({
                             </p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0 ml-auto">
                         <button
                             type="button"
                             onClick={() => downloadMdxTemplate("post-template.mdx")}
@@ -341,15 +341,18 @@ export default function UploadPostModal({
                     {/* Extracted Metadata Preview & Quick Adjustment */}
                     {draftData && !createdDraft && (
                         <form id="upload-mdx-form" onSubmit={handleSaveDraft} className="space-y-4">
-                            <div className="flex items-center justify-between rounded-lg border border-(--border-color) bg-foreground/5 px-3 py-2 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-(--border-color) bg-foreground/5 px-3 py-2 text-xs">
                                 <span className="flex items-center gap-1.5 font-medium text-foreground/80">
-                                    <Sparkles size={14} className="text-accent" />
+                                    <Sparkles size={14} className="shrink-0 text-accent" />
                                     {draftData.hasFrontmatter
                                         ? t("uploadMdxFrontmatterDetected")
                                         : t("uploadMdxAutoFallbackDetected")}
                                 </span>
                                 <span className="font-mono text-foreground/55">
-                                    {draftData.content.length.toLocaleString()} / {CHAR_LIMITS.content.toLocaleString()} chars
+                                    {t("charsCount", {
+                                        current: draftData.content.length.toLocaleString(),
+                                        max: CHAR_LIMITS.content.toLocaleString(),
+                                    })}
                                 </span>
                             </div>
 
@@ -475,11 +478,11 @@ export default function UploadPostModal({
 
                 {/* Footer */}
                 {!createdDraft && (
-                    <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-(--border-color) px-5 py-3.5">
+                    <footer className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-t border-(--border-color) px-4 py-3 sm:px-5 sm:py-3.5">
                         <span className="text-xs text-foreground/55">
                             {t("uploadMdxDraftNotice")}
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-end gap-2 shrink-0">
                             <Button type="button" variant="cancel" size="sm" onClick={onClose}>
                                 {tCommon("cancel")}
                             </Button>

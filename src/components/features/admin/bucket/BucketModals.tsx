@@ -364,12 +364,12 @@ export function BucketFileDetailModal({
                         <p className="text-yellow-500 text-xs mb-2">
                             ⚠️ {t("renameWarning")}
                         </p>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <input
                                 type="text"
                                 value={renameState.to}
                                 onChange={(e) => onRenameChange(e.target.value)}
-                                className="flex-1 px-3 py-2 text-sm rounded-md border border-(--border-color) bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+                                className="min-w-0 flex-1 px-3 py-2 text-sm rounded-md border border-(--border-color) bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
                                 autoFocus
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") onConfirmRename();

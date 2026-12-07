@@ -32,7 +32,7 @@ export function FormField({
     return (
         <FormFieldContext.Provider value={fieldId}>
             <div className={className}>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                     <label htmlFor={fieldId} className="block text-sm font-medium text-foreground/70">
                         {label} {required && "*"}
                         {hint && <span className="text-foreground/40 ml-1">({hint})</span>}

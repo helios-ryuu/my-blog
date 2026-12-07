@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { X, AlertTriangle, Info, Trash2 } from "lucide-react";
+import { X, AlertTriangle, Info, Send, Trash2 } from "lucide-react";
 import { Button, type ButtonVariant } from "@/components/ui/Button";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 
 import { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-type ConfirmVariant = "info" | "warning" | "danger";
+type ConfirmVariant = "info" | "warning" | "danger" | "publish";
 
 interface ConfirmPopupProps {
     variant: ConfirmVariant;
@@ -51,6 +51,13 @@ const variantConfig: Record<ConfirmVariant, {
         iconColor: "text-red-500",
         buttonVariant: "danger",
         borderColor: "border-red-500/30",
+    },
+    publish: {
+        icon: Send,
+        iconBg: "bg-accent/15",
+        iconColor: "text-accent",
+        buttonVariant: "primary",
+        borderColor: "border-accent/35",
     },
 };
 

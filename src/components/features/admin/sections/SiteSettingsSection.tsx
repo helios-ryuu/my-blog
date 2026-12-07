@@ -467,7 +467,7 @@ export default function SiteSettingsSection() {
                                         <span className="block text-xs font-medium text-foreground/80">
                                             {t("bannerGradient")}
                                         </span>
-                                        <div className="grid grid-cols-3 gap-2">
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                             {(["color1", "color2", "color3"] as const).map((key, idx) => (
                                                 <ColorField
                                                     key={key}
@@ -485,7 +485,7 @@ export default function SiteSettingsSection() {
                                                 <span className="block text-xs font-medium text-foreground/80">
                                                     {t("bannerButtonStyle")}
                                                 </span>
-                                                <div className="grid grid-cols-3 gap-2">
+                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                                     <ColorField
                                                         label={t("bannerButtonBg")}
                                                         value={bannerDraft.buttonBgColor}
@@ -544,7 +544,9 @@ export default function SiteSettingsSection() {
                                     <div className="space-y-1">
                                         <div className="flex items-center justify-between text-xs">
                                             <span className="font-medium text-foreground/80">{t("bannerCooldown")}</span>
-                                            <span className="font-mono text-[11px] text-accent">{bannerDraft.cooldownMinutes}m</span>
+                                            <span className="font-mono text-[11px] text-accent">
+                                                {t("minutesShort", { count: bannerDraft.cooldownMinutes })}
+                                            </span>
                                         </div>
                                         <ElasticSlider
                                             value={bannerDraft.cooldownMinutes}
@@ -552,7 +554,7 @@ export default function SiteSettingsSection() {
                                             maxValue={1440}
                                             isStepped
                                             stepSize={15}
-                                            unit="m"
+                                            unit={t("minuteUnitShort")}
                                             onChange={(v) => setBannerDraft({ ...bannerDraft, cooldownMinutes: v })}
                                         />
                                     </div>

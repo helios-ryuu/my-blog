@@ -380,11 +380,11 @@ export default function YamlCodeModal({
         for (const brokenUrl of brokenAssetUrls) {
             list.push({
                 path: "asset.url",
-                message: `Asset URL could not be loaded as an image: ${brokenUrl}`,
+                message: t("yamlBrokenAssetWarning", { url: brokenUrl }),
             });
         }
         return list;
-    }, [brokenAssetUrls, validation.warnings]);
+    }, [brokenAssetUrls, t, validation.warnings]);
 
     if (typeof document === "undefined") return null;
 

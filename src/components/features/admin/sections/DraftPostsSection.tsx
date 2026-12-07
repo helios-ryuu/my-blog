@@ -8,6 +8,7 @@ import { formatLocalizedDate } from "@/lib/format";
 import type { AdminCategory, AdminPost } from "@/types/admin";
 import PostLevelBadge from "@/components/features/post/card/PostLevelBadge";
 import PostTypeBadge from "@/components/features/post/card/PostTypeBadge";
+import ConfirmPopup from "../common/ConfirmPopup";
 
 const PAGE_SIZE = 6;
 
@@ -33,6 +34,7 @@ export default function DraftPostsSection({
     const locale = useLocale();
     const drafts = useMemo(() => posts.filter((p) => !p.published), [posts]);
     const [publishingId, setPublishingId] = useState<number | null>(null);
+    const [publishTarget, setPublishTarget] = useState<AdminPost | null>(null);
 
     // Advanced search modal state
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
@@ -54,10 +56,11 @@ export default function DraftPostsSection({
     }, [drafts, query, selectedCategory]);
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-    const pageDrafts = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const safePage = Math.min(page, totalPages);
+    const pageDrafts = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
     useEffect(() => {
-        if (!isAdvancedOpen) return;
+        if (!isAdvancedOpen || publishTarget !== null) return;
         const previousOverflow = document.body.style.overflow;
         const closeOnEscape = (event: KeyboardEvent) => {
             if (event.key === "Escape") setIsAdvancedOpen(false);
@@ -68,7 +71,7 @@ export default function DraftPostsSection({
             document.body.style.overflow = previousOverflow;
             document.removeEventListener("keydown", closeOnEscape);
         };
-    }, [isAdvancedOpen]);
+    }, [isAdvancedOpen, publishTarget]);
 
     const openAdvancedWithQuery = (q: string = "") => {
         setQuery(q);
@@ -141,39 +144,43 @@ export default function DraftPostsSection({
                     drafts.map((draft) => (
                         <div
                             key={draft.id}
-                            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-(--border-color) bg-background px-2.5 py-1 text-xs text-foreground/85 hover:border-yellow-500/60 hover:bg-yellow-500/5 transition-all group shadow-2xs"
+                            className="flex w-full sm:w-auto max-w-full min-w-0 items-center justify-between gap-2 rounded-md border border-(--border-color) bg-background px-2.5 py-1.5 text-xs text-foreground/85 hover:border-yellow-500/60 hover:bg-yellow-500/5 transition-all group shadow-2xs"
                         >
-                            <span className="h-1.5 w-1.5 rounded-full bg-yellow-500 shrink-0" />
-                            <button
-                                type="button"
-                                className="font-medium max-w-40 truncate cursor-pointer hover:text-yellow-600 dark:hover:text-yellow-400 text-left"
-                                onClick={() => onEditDraft(draft.id)}
-                                title={draft.title}
-                            >
-                                {draft.title}
-                            </button>
-                            <span className="rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-foreground/55">
-                                {categories.find((c) => c.slug === draft.category)?.name ?? draft.category}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => onEditDraft(draft.id)}
-                                className="text-[11px] font-medium text-foreground/60 hover:text-foreground cursor-pointer px-1 py-0.5 rounded hover:bg-foreground/10 transition-colors"
-                            >
-                                {tCommon("edit")}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => publishPost(draft.id)}
-                                disabled={publishingId === draft.id}
-                                className="text-[11px] font-medium text-accent hover:underline cursor-pointer disabled:opacity-50"
-                            >
-                                {publishingId === draft.id ? (
-                                    <Loader2 size={11} className="animate-spin inline" />
-                                ) : (
-                                    t("publishPost")
-                                )}
-                            </button>
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                                <span className="h-1.5 w-1.5 rounded-full bg-yellow-500 shrink-0" />
+                                <button
+                                    type="button"
+                                    className="font-medium min-w-0 max-w-44 truncate cursor-pointer hover:text-yellow-600 dark:hover:text-yellow-400 text-left"
+                                    onClick={() => onEditDraft(draft.id)}
+                                    title={draft.title}
+                                >
+                                    {draft.title}
+                                </button>
+                                <span className="shrink-0 rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-mono text-foreground/55">
+                                    {categories.find((c) => c.slug === draft.category)?.name ?? draft.category}
+                                </span>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => onEditDraft(draft.id)}
+                                    className="text-[11px] font-medium text-foreground/60 hover:text-foreground cursor-pointer px-1 py-0.5 rounded hover:bg-foreground/10 transition-colors"
+                                >
+                                    {tCommon("edit")}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPublishTarget(draft)}
+                                    disabled={publishingId === draft.id}
+                                    className="text-[11px] font-medium text-accent hover:underline cursor-pointer disabled:opacity-50"
+                                >
+                                    {publishingId === draft.id ? (
+                                        <Loader2 size={11} className="animate-spin inline" />
+                                    ) : (
+                                        t("publishPost")
+                                    )}
+                                </button>
+                            </div>
                         </div>
                     ))
                 )}
@@ -262,7 +269,7 @@ export default function DraftPostsSection({
                                     {pageDrafts.map((draft) => (
                                         <div
                                             key={draft.id}
-                                            className="flex items-center justify-between gap-3 p-3 sm:p-4 hover:bg-yellow-500/5 transition-colors"
+                                            className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 hover:bg-yellow-500/5 transition-colors"
                                         >
                                             <div className="flex items-center gap-3 min-w-0 flex-1">
                                                 <div className="w-12 h-12 rounded-md overflow-hidden bg-foreground/10 shrink-0 relative flex items-center justify-center">
@@ -310,7 +317,7 @@ export default function DraftPostsSection({
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-1.5 shrink-0">
+                                            <div className="flex items-center justify-end gap-1.5 shrink-0">
                                                 <button
                                                     type="button"
                                                     onClick={() => {
@@ -323,7 +330,7 @@ export default function DraftPostsSection({
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => publishPost(draft.id)}
+                                                    onClick={() => setPublishTarget(draft)}
                                                     disabled={publishingId === draft.id}
                                                     className="flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md bg-accent text-white hover:bg-accent/90 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                                 >
@@ -344,25 +351,25 @@ export default function DraftPostsSection({
                         {/* Modal Footer with Pagination */}
                         <footer className="flex shrink-0 items-center justify-between border-t border-(--border-color) px-4 py-3 text-xs text-foreground/60">
                             <span>
-                                {filtered.length} {t("draftPosts").toLowerCase()}
+                                {t("draftModalCount", { count: filtered.length })}
                             </span>
                             {totalPages > 1 && (
                                 <div className="flex items-center gap-1.5">
                                     <button
                                         type="button"
-                                        disabled={page <= 1}
-                                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                        disabled={safePage <= 1}
+                                        onClick={() => setPage(Math.max(1, safePage - 1))}
                                         className="inline-flex h-7 w-7 items-center justify-center rounded border border-(--border-color) bg-background hover:bg-foreground/5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                                     >
                                         <ChevronLeft size={14} />
                                     </button>
                                     <span className="px-1 text-[11px] font-mono">
-                                        {page} / {totalPages}
+                                        {safePage} / {totalPages}
                                     </span>
                                     <button
                                         type="button"
-                                        disabled={page >= totalPages}
-                                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                        disabled={safePage >= totalPages}
+                                        onClick={() => setPage(Math.min(totalPages, safePage + 1))}
                                         className="inline-flex h-7 w-7 items-center justify-center rounded border border-(--border-color) bg-background hover:bg-foreground/5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                                     >
                                         <ChevronRight size={14} />
@@ -372,6 +379,26 @@ export default function DraftPostsSection({
                         </footer>
                     </section>
                 </div>
+            )}
+
+            {publishTarget && (
+                <ConfirmPopup
+                    variant="publish"
+                    title={t("confirmPublishTitle")}
+                    message={t("confirmPublishMessage", { title: publishTarget.title })}
+                    confirmText={t("confirmPublishBtn")}
+                    onConfirm={async () => {
+                        await publishPost(publishTarget.id);
+                        setPublishTarget(null);
+                    }}
+                    onCancel={() => setPublishTarget(null)}
+                >
+                    {publishTarget.slug && (
+                        <div className="rounded-md border border-(--border-color) bg-foreground/[0.03] px-3 py-2 text-xs font-mono text-foreground/65 truncate">
+                            /post/{publishTarget.slug}
+                        </div>
+                    )}
+                </ConfirmPopup>
             )}
         </section>
     );

@@ -6,6 +6,7 @@ import AboutTopicsExplorer from "@/components/features/about/AboutTopicsExplorer
 import PostLevelBadge from "@/components/features/post/card/PostLevelBadge";
 import PageHeader from "@/components/layout/PageHeader";
 import { SOCIAL_LINKS } from "@/config/site";
+import { getCurrentUser } from "@/lib/auth/server";
 import { getCachedCategories } from "@/lib/categories-db";
 import { getAllPostsMeta } from "@/lib/posts";
 import { POST_LEVELS } from "@/types/database";
@@ -16,12 +17,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-    const [t, tPost, categories, posts] = await Promise.all([
+    const [t, tPost, categories, posts, user] = await Promise.all([
         getTranslations("about"),
         getTranslations("post"),
         getCachedCategories(),
         getAllPostsMeta(),
+        getCurrentUser(),
     ]);
+    const isAdmin = user?.role === "admin";
 
     const countsByCategory = new Map<string, number>();
     for (const post of posts) {
@@ -63,13 +66,15 @@ export default async function AboutPage() {
                             <User className="h-3.5 w-3.5" />
                             <span>{t("quickViewProfile")}</span>
                         </Link>
-                        <Link
-                            href="/docs"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-(--border-color) bg-background/70 px-3 py-1 text-foreground/80 hover:border-accent/45 hover:text-accent transition-colors"
-                        >
-                            <BookOpen className="h-3.5 w-3.5" />
-                            <span>{t("quickOpenDocs")}</span>
-                        </Link>
+                        {isAdmin && (
+                            <Link
+                                href="/docs"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-(--border-color) bg-background/70 px-3 py-1 text-foreground/80 hover:border-accent/45 hover:text-accent transition-colors"
+                            >
+                                <BookOpen className="h-3.5 w-3.5" />
+                                <span>{t("quickOpenDocs")}</span>
+                            </Link>
+                        )}
                         <Link
                             href="/faq"
                             className="inline-flex items-center gap-1.5 rounded-full border border-(--border-color) bg-background/70 px-3 py-1 text-foreground/80 hover:border-accent/45 hover:text-accent transition-colors"

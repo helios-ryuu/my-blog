@@ -34,7 +34,7 @@ export default function SeriesNavigation({ currentSlug, posts }: SeriesNavigatio
                         <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-foreground/45"><ArrowLeft className="h-3 w-3" />{t("seriesPrevious")}</span>
                         <span className="mt-1 block line-clamp-2 text-sm font-medium group-hover:text-accent">{previous.title}</span>
                     </Link>
-                ) : <div />}
+                ) : <div className="hidden sm:block" />}
                 {next && (
                     <Link href={`/post/${next.slug}`} prefetch={true} className="group rounded-md border border-(--border-color) p-3 text-right transition-colors hover:border-accent/60">
                         <span className="flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-wider text-foreground/45">{t("seriesNext")}<ArrowRight className="h-3 w-3" /></span>

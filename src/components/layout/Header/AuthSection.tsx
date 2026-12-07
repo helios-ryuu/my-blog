@@ -54,7 +54,7 @@ export default function AuthSection() {
                 aria-label={t("adminMenu")}
             >
                 <Shield className="h-3.5 w-3.5 shrink-0" />
-                <span>Admin</span>
+                <span>{t("adminBadge")}</span>
             </button>
 
             {isOpen && (

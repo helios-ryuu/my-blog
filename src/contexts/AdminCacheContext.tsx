@@ -137,7 +137,7 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 docsRes.json().catch(() => ({ success: false })),
             ]);
             if (!postsRes.ok || !postsJson.success || !tagsRes.ok || !tagsJson.success || !categoriesRes.ok || !categoriesJson.success) {
-                onError?.(postsJson?.message || tagsJson?.message || categoriesJson?.message || "Failed to load admin data");
+                onError?.(postsJson?.message || tagsJson?.message || categoriesJson?.message || "");
                 return;
             }
             setPosts(postsJson.data.items ?? []);
@@ -147,7 +147,7 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
             setHasLoadedAdmin(true);
             setAdminLoadedAt(new Date());
         } catch (err) {
-            onError?.(err instanceof Error ? err.message : "Failed to load admin data");
+            onError?.(err instanceof Error ? err.message : "");
         } finally {
             setIsAdminLoading(false);
             adminInFlightRef.current = false;
@@ -213,11 +213,11 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 setBucketVersion((v) => v + 1);
                 return entry;
             }
-            opts?.onError?.(json.message || "Unable to load files");
+            opts?.onError?.(json.message || "");
             return null;
         } catch (err) {
             if (requestId === bucketReqIdRef.current) {
-                opts?.onError?.(err instanceof Error ? err.message : "Unable to load files");
+                opts?.onError?.(err instanceof Error ? err.message : "");
             }
             return null;
         } finally {
@@ -346,10 +346,10 @@ export function AdminCacheProvider({ children }: { children: ReactNode }) {
                 setHasLoadedDatabase(true);
                 setDatabaseLoadedAt(new Date());
             } else {
-                onError?.(json.message || "Unable to load database tables");
+                onError?.(json.message || "");
             }
         } catch (err) {
-            onError?.(err instanceof Error ? err.message : "Unable to load database tables");
+            onError?.(err instanceof Error ? err.message : "");
         } finally {
             setIsDatabaseLoading(false);
             dbInFlightRef.current = false;

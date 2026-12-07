@@ -36,10 +36,14 @@ const getCachedTagPosts = unstable_cache(
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params;
-    const [data, t] = await Promise.all([getCachedTagPosts(slug), getTranslations("tagPage")]);
+    const [data, t, tPost] = await Promise.all([
+        getCachedTagPosts(slug),
+        getTranslations("tagPage"),
+        getTranslations("post"),
+    ]);
     if (!data) return { title: t("notFound") };
     return {
-        title: `Tag: ${data.tag.name}`,
+        title: tPost("tagMetaPrefix", { name: data.tag.name }),
         description: t("description", { tag: data.tag.name }),
     };
 }

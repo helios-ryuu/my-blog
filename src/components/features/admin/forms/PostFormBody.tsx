@@ -33,6 +33,8 @@ interface PostFormBodyProps {
     validationWarnings: Record<string, string>;
     autoSlug?: boolean;
     submitted?: boolean;
+    mode?: "create" | "edit";
+    initialPublished?: boolean;
 }
 
 export function PostFormBody({
@@ -51,6 +53,8 @@ export function PostFormBody({
     validationWarnings,
     autoSlug = false,
     submitted = false,
+    mode = "create",
+    initialPublished = false,
 }: PostFormBodyProps) {
     const t = useTranslations("admin");
     const tPost = useTranslations("post");
@@ -246,7 +250,7 @@ export function PostFormBody({
                                 series_id: type === "standalone" ? null : previous.series_id,
                                 series_order: type === "standalone" ? null : previous.series_order,
                             }))}
-                            className={`min-w-32 rounded px-3 py-1.5 text-sm font-medium transition-colors ${formData.post_type === type ? "bg-accent text-white shadow-sm" : "text-foreground/60 hover:text-foreground"}`}
+                            className={`flex-1 sm:flex-none sm:min-w-32 rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer ${formData.post_type === type ? "bg-accent text-white shadow-sm" : "text-foreground/60 hover:text-foreground"}`}
                         >
                             {type === "standalone" ? t("typeStandalone") : t("typeSeries")}
                         </button>
@@ -389,19 +393,47 @@ export function PostFormBody({
                 </FormField>
             </div>
 
-            <label className="flex items-start gap-2 text-sm text-foreground/70 cursor-pointer">
-                <input
-                    type="checkbox"
-                    name="published"
-                    checked={formData.published}
-                    onChange={(e) => handlePostFormChange(e, setFormData)}
-                    className="accent-accent mt-0.5"
-                />
-                <div>
-                    <span>{t("publishImmediately")}</span>
-                    <p className="text-xs text-foreground/50 mt-0.5">{t("publishImmediatelyHint")}</p>
+            {mode === "create" ? (
+                <label className="flex items-start gap-2.5 rounded-lg border border-(--border-color)/70 bg-foreground/[0.02] p-3 text-sm text-foreground/80 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        name="published"
+                        checked={formData.published}
+                        onChange={(e) => handlePostFormChange(e, setFormData)}
+                        className="accent-accent mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0">
+                        <span className="font-medium">{t("publishImmediately")}</span>
+                        <p className="text-xs text-foreground/55 mt-0.5 leading-relaxed">{t("publishImmediatelyHint")}</p>
+                    </div>
+                </label>
+            ) : !initialPublished ? (
+                <div className="flex items-start gap-2.5 rounded-lg border border-yellow-500/30 bg-yellow-500/8 p-3 text-xs text-foreground/80">
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-yellow-500" aria-hidden="true" />
+                    <div className="min-w-0">
+                        <p className="font-semibold text-yellow-600 dark:text-yellow-400">
+                            {t("editingDraftStatusTitle")}
+                        </p>
+                        <p className="mt-0.5 text-foreground/60 leading-relaxed">
+                            {t("editingDraftStatusHint")}
+                        </p>
+                    </div>
                 </div>
-            </label>
+            ) : (
+                <label className="flex items-start gap-2.5 rounded-lg border border-(--border-color)/70 bg-foreground/[0.02] p-3 text-sm text-foreground/80 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        name="published"
+                        checked={formData.published}
+                        onChange={(e) => handlePostFormChange(e, setFormData)}
+                        className="accent-accent mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0">
+                        <span className="font-medium">{t("keepPostPublished")}</span>
+                        <p className="text-xs text-foreground/55 mt-0.5 leading-relaxed">{t("keepPostPublishedHint")}</p>
+                    </div>
+                </label>
+            )}
         </div>
     );
 }
